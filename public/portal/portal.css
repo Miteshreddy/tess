@@ -21,12 +21,12 @@ button,input,select{font-family:inherit}
 .nav .more.open .menu{display:block}
 .nav .more .menu a{display:block;padding:8px 18px;color:#212529;font-size:15px;font-weight:500}
 .nav .more .menu a:hover{background:#f1f3f5}
-.nav .logout{color:#ff1111;font-weight:600;font-size:15.5px;display:flex;align-items:center;padding:0 42px 0 0;flex:none;margin-left:auto}
+.nav .logout{color:#ff1111;font-weight:600;font-size:16px;display:flex;align-items:center;padding:0 27px 0 0;flex:none;margin-left:auto}
 .nav .logout:hover{text-decoration:underline}
 .nav .burger{display:none;background:none;border:0;color:#fff;font-size:26px;padding:0 14px;cursor:pointer}
 
 /* ───── generic page parts ───── */
-.page{padding:0 4.6% 80px 4.6%}
+.page{padding:0 4.6% 80px 4.6%;position:relative;left:2px}
 .btn-orange{background:#eb6645;color:#fff;border:0;border-radius:3px;font-weight:700;cursor:pointer;font-size:16px;text-transform:none}
 .btn-orange:hover{background:#d9573a}
 .btn-orange:active{transform:translateY(1px)}

@@ -6,6 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "postinstall": "node tools/get-vendor.js",
+    "get-vendor": "node tools/get-vendor.js",
     "test": "node test/e2e.mjs",
     "get-model": "node tools/get-model.js",
     "user": "node tools/users.js"

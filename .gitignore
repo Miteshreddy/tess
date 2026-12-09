@@ -7,3 +7,4 @@ keys.local.json
 server-run.log
 *.log
 .DS_Store
+vendor/transformers.web.min.js
