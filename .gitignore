@@ -1,0 +1,6 @@
+node_modules/
+uploads/
+db.json
+db.json.backup-*
+keys.local.json
+server-run.log
