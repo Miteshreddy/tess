@@ -835,9 +835,15 @@
           h('div', null, h('button', { class: 'btn', text: 'Save settings', onclick: async function () {
             try { var r = await api('/admin/settings', { method: 'PUT', body: { systemPrompt: sp.value, blocklist: bl.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), maxUploadMB: +mx.value } }); S.maxMB = r.settings.maxUploadMB; msg.textContent = 'Saved.'; loadModels(true); } catch (e) { msg.textContent = e.message; }
           } }), ' ', msg))));
+      var lanBox = h('div', { class: 'tcard' }, h('h3', { text: 'Open from other devices' }), h('p', { class: 'sub', text: 'Phones and laptops on the same Wi-Fi / LAN can open the site at one of these addresses (keep this computer running):' }));
+      content.appendChild(lanBox);
       content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Maintenance' }), h('p', { class: 'sub', text: 'Clear the global chat history for everyone. This cannot be undone.' }),
         h('button', { class: 'btn dg', text: 'Clear global chat', onclick: async function () { if (await confirmBox('Clear global chat?', 'All global messages are deleted for everyone.', 'Clear', true)) { try { await api('/admin/global/clear', { method: 'POST', body: {} }); toast('Global chat cleared'); } catch (e) { toast(e.message, true); } } } })));
-      api('/admin/settings').then(function (r) { sp.value = r.settings.systemPrompt || ''; bl.value = (r.settings.blocklist || []).join(', '); mx.value = r.settings.maxUploadMB; }).catch(function (e) { msg.textContent = e.message; });
+      api('/admin/settings').then(function (r) {
+        sp.value = r.settings.systemPrompt || ''; bl.value = (r.settings.blocklist || []).join(', '); mx.value = r.settings.maxUploadMB;
+        (r.lan || []).forEach(function (u) { lanBox.appendChild(h('div', { style: 'margin:4px 0' }, h('code', { text: u }), ' ', h('button', { class: 'btn sm', text: 'Copy', onclick: function () { copyText(u).then(function () { toast('Copied'); }); } }))); });
+        if (!(r.lan || []).length) lanBox.appendChild(h('div', { class: 'note', text: 'No network connection detected.' }));
+      }).catch(function (e) { msg.textContent = e.message; });
     }
     show();
   }

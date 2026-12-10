@@ -38,3 +38,10 @@ makes the page wipe the workspace and sign out.
 TT_GATE=<phrase> TT_ADMIN_PW=<admin pw> TT_USER_PW=<member pw> npm test   # Playwright end-to-end, uses a mock AI server
 ```
 Layout: `server.js` · `lib/` (config, db, auth, hub, providers, titans-api, portal pages) · `public/portal` (portal CSS/JS) · `private/` (workspace, login-protected) · `vendor/` (WASM runtime) · `seed/` · `tools/` · `test/`.
+
+## Use it from other devices (phones, laptops on the same Wi-Fi / LAN)
+The server listens on all network interfaces. When it starts it prints the addresses other devices can open, e.g.
+`http://192.168.1.23:8000/`. Admins also see them in Today's Titans → Admin → Settings → *Open from other devices*.
+* **Windows:** `start.bat` adds a one-time Windows Firewall rule for the port (click *Yes* on the prompt).
+* **Linux:** if you use `ufw`: `sudo ufw allow 8000/tcp`.  **Android (Termux):** nothing to do.
+* Everything works over plain `http://` on the LAN, including the offline AI model (it just runs single-threaded there).

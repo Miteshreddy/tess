@@ -5,7 +5,7 @@ const base = new URL('./lm/', self.location.href).href;
 env.allowRemoteModels = false;
 env.allowLocalModels = true;
 env.localModelPath = base + 'models/';
-env.useBrowserCache = true;
+env.useBrowserCache = !!self.caches; // the Cache API only exists on https or localhost – plain http://192.168.x.x pages must skip it
 env.backends.onnx.wasm.wasmPaths = { mjs: base + 'vendor/ort-wasm-simd-threaded.mjs', wasm: base + 'vendor/ort-wasm-simd-threaded.wasm' };
 env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
 

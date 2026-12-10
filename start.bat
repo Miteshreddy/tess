@@ -46,6 +46,12 @@ for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:":%PORT% .*LISTENING"')
   taskkill /f /pid %%p >nul 2>nul
 )
 
+REM let other phones / laptops on the same network reach the site (one-time Windows Firewall rule)
+netsh advfirewall firewall show rule name=Todays-Titans-%PORT% >nul 2>nul
+if errorlevel 1 (
+  echo  Allowing other devices on your Wi-Fi/LAN to open the site ^(Windows asks once - click Yes^) ...
+  powershell -NoProfile -Command "try { Start-Process netsh -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList 'advfirewall','firewall','add','rule','name=Todays-Titans-%PORT%','dir=in','action=allow','protocol=TCP','localport=%PORT%' } catch {}" >nul 2>nul
+)
 echo  Opening http://localhost:%PORT%/ in your browser ...
 start "" "http://localhost:%PORT%/"
 echo.

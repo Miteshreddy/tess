@@ -142,10 +142,11 @@ app.use((err, req, res, next) => { // eslint-disable-line
 const server = app.listen(cfg.PORT, '0.0.0.0', () => {
   console.log(`\n  Portal is running on port ${cfg.PORT}`);
   console.log(`   This device : http://localhost:${cfg.PORT}/`);
-  const nets = os.networkInterfaces();
-  for (const name of Object.keys(nets)) for (const n of nets[name]) {
-    if (n.family === 'IPv4' && !n.internal) console.log(`   On the Wi-Fi: http://${n.address}:${cfg.PORT}/`);
-  }
+  const lan = require('./lib/lan').addresses(cfg.PORT);
+  if (lan.length) {
+    console.log('   Other phones / laptops on the same Wi-Fi or LAN can open:');
+    lan.forEach(n => console.log(`      ${n.url}      (${n.name})`));
+  } else console.log('   (No network connection found - other devices cannot reach this yet.)');
   console.log('');
   providers.autodetectLocal().then(() => providers.refreshAll(true)).catch(() => {});
 });
