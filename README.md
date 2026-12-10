@@ -15,14 +15,14 @@ and an admin panel.
 Port `8000` by default (`PORT=…` to change). Needs Node.js 18+ (22 recommended).
 
 ## How the site behaves
-* The portal login is a gate. Wrong passwords – and the secret phrase its first two times – answer *"Wrong password"*; the third correct entry opens the portal.
-  Only SHA-256 of the phrase is stored (`lib/config.js`, override with `GATE_PHRASE`). Failed attempts are never logged.
+* Sign in on the portal login page with a member account (passwords are stored only as bcrypt hashes; sessions are HMAC-signed HttpOnly cookies).
+  Failed attempts are rate-limited and never logged.
 * Every page shows `Log out (JITESH YADAV KMIT)` (`DISPLAY_NAME` env var changes it).
-* **Today's Titans**: triple-click the page heading to open the private workspace, sign in with a member account.
+* **Today's Titans**: one click in the menu opens the private workspace directly – no second login.
   `Esc` `Esc` hides it instantly; the lock button signs out. Workspace code is only sent to signed-in members.
-* Members: seeded accounts `admin`, `reds`, `yogi`, `jai`. **Only the admin can create users** (Admin → Users) – there is no public sign-up.
+* Members: seeded accounts `admin`, `raj`, `reds`, `jai`. **Only the admin can add, disable or delete users** (Admin → Users); everything else (API keys, models, settings) is open to every member.
   Command line: `node tools/users.js list|add|passwd|disable|remove` (stop the server first).
-* **AI assistant**: admin adds provider API keys (OpenAI, Anthropic, Groq, OpenRouter, Gemini, Mistral, Together, Cerebras, xAI, NVIDIA, any OpenAI-compatible URL, Ollama, llama.cpp). Models are discovered automatically and refreshed on every page load and every few minutes. Keys never reach browsers.
+* **AI assistant**: any member adds provider API keys (Settings → AI providers) (OpenAI, Anthropic, Groq, OpenRouter, Gemini, Mistral, Together, Cerebras, xAI, NVIDIA, any OpenAI-compatible URL, Ollama, llama.cpp). Models are discovered automatically and refreshed on every page load and every few minutes. Keys never reach browsers.
   Env seeding for headless installs: `GROQ_API_KEYS`, `OPENROUTER_API_KEYS`, `OPENAI_API_KEYS`, `GEMINI_API_KEYS`, `ANTHROPIC_API_KEYS`.
 * **Offline models** (pick the *OFFLINE* ones in the AI assistant; they run inside the browser, no network after the one-time download):
   * *Titan Coder* (Gemma 3 1B, ~870 MB) – answers coding questions; works on any phone or PC.
@@ -44,7 +44,7 @@ makes the page wipe the workspace and sign out.
 
 ## Develop / test
 ```bash
-TT_GATE=<phrase> TT_ADMIN_PW=<admin pw> TT_USER_PW=<member pw> npm test   # Playwright end-to-end, uses a mock AI server
+TT_ADMIN_PW=<admin pw> TT_USER_PW=<member pw> npm test   # Playwright end-to-end, uses a mock AI server
 ```
 Layout: `server.js` · `lib/` (config, db, auth, hub, providers, titans-api, portal pages) · `public/portal` (portal CSS/JS) · `private/` (workspace, login-protected) · `vendor/` (WASM runtime) · `seed/` · `tools/` · `test/`.
 

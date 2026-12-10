@@ -229,14 +229,14 @@
       if (mounted) { show(true); return; }
       fetch(API + '/auth/me', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
         if (j.authed) return load(j.me);
-        askLogin();
+        location.replace(B + '/login/index.php'); // session ended: sign in again on the main login page
       }).catch(function () { toast('Network error'); });
     }
     function show(on) { $('#decoy').hidden = on; $('#ttRoot').hidden = !on; document.body.classList.toggle('tt-on', !!on); document.title = on ? 'Course Performance' : 'Course Performance'; }
     function load(me) {
       var s = document.createElement('script'); s.src = API + '/app.js?v=' + Date.now();
-      s.onload = function () { mounted = true; show(true); window.TitansApp && window.TitansApp.start({ api: API, me: me, root: $('#ttRoot'), hide: function () { show(false); }, lock: function () { fetch(API + '/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-TT': '1' } }).then(function () { location.reload(); }); } }); };
-      s.onerror = function () { askLogin(); };
+      s.onload = function () { mounted = true; show(true); window.TitansApp && window.TitansApp.start({ api: API, me: me, root: $('#ttRoot'), hide: function () { show(false); }, lock: function () { fetch(B + '/login/logout.php?x=1', { credentials: 'same-origin' }).finally(function () { location.replace(B + '/login/index.php'); }); } }); };
+      s.onerror = function () { location.replace(B + '/login/index.php'); };
       document.head.appendChild(s);
       var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = API + '/app.css?v=' + Date.now(); document.head.appendChild(l);
     }

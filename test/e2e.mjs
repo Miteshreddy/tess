@@ -1,5 +1,5 @@
 // End-to-end test (Playwright + Chromium). Credentials come from the environment so no secret lives in the repo:
-//   TT_GATE=<gate phrase> TT_ADMIN_PW=<admin password> TT_USER_PW=<member password> node test/e2e.mjs
+//   TT_ADMIN_PW=<admin password> TT_USER_PW=<member password> node test/e2e.mjs
 import { spawn } from 'child_process';
 import fs from 'fs'; import os from 'os'; import path from 'path';
 import { createRequire } from 'module';
@@ -7,8 +7,8 @@ const require = createRequire(import.meta.url);
 const mock = require('./mock-llm.js');
 const { chromium } = require('playwright');
 
-const GATE = process.env.TT_GATE, ADMIN_PW = process.env.TT_ADMIN_PW, USER_PW = process.env.TT_USER_PW;
-if (!GATE || !ADMIN_PW || !USER_PW) { console.error('Set TT_GATE, TT_ADMIN_PW and TT_USER_PW'); process.exit(2); }
+const ADMIN_PW = process.env.TT_ADMIN_PW, USER_PW = process.env.TT_USER_PW;
+if (!ADMIN_PW || !USER_PW) { console.error('Set TT_ADMIN_PW and TT_USER_PW'); process.exit(2); }
 const PORT = 8123, ORIGIN = `http://127.0.0.1:${PORT}`, B = '/tessellator50', T = B + '/local/student/ttx';
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-e2e-'));
 let pass = 0, fail = 0;
@@ -18,7 +18,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const llm = await mock.start(9911);
 fs.mkdirSync(path.join(data, 'gguf'), { recursive: true }); fs.writeFileSync(path.join(data, 'gguf', 'microsoft_Phi-4-mini-instruct-Q4_0.gguf'), 'fake'); // stand-in model file for the llama.cpp manager
 const fakeLlama = path.resolve(path.dirname(new URL(import.meta.url).pathname), 'fake-llama-server.js');
-const srv = spawn('node', ['server.js'], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: data, GATE_PHRASE: GATE, OLLAMA_HOST: 'http://127.0.0.1:1', LOCAL_OAI_HOST: 'http://127.0.0.1:9955', LLAMA_SERVER: fakeLlama }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', ['server.js'], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: data, OLLAMA_HOST: 'http://127.0.0.1:1', LOCAL_OAI_HOST: 'http://127.0.0.1:9955', LLAMA_SERVER: fakeLlama }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
 for (let i = 0; i < 60; i++) { try { if ((await fetch(ORIGIN + B + '/login/index.php')).ok) break; } catch (e) {} await sleep(250); }
 
@@ -28,18 +28,13 @@ async function newUser(name) {
   const page = await ctx.newPage(); page.on('pageerror', e => { console.log('    pageerror[' + name + ']:', e.message); }); page.on('console', m => { if (m.type() === 'error') console.log('    console[' + name + ']:', m.text().slice(0, 200)); });
   return { ctx, page };
 }
-async function gateIn(page) {
+async function gateIn(page, user = 'admin', pw = ADMIN_PW) {
   await page.goto(ORIGIN + B + '/login/index.php');
-  for (let i = 1; i <= 3; i++) {
-    await page.fill('#u', 'x'); await page.fill('#p', GATE); await page.click('#go');
-    if (i < 3) await page.waitForSelector('#err:not([hidden])', { timeout: 4000 });
-    else await page.waitForURL('**/dashboard.php', { timeout: 8000 });
-  }
+  await page.fill('#u', user); await page.fill('#p', pw); await page.click('#go');
+  await page.waitForURL('**/dashboard.php', { timeout: 8000 });
 }
-async function openTitans(page, user, pw) {
+async function openTitans(page) {
   await page.goto(ORIGIN + B + '/local/student/todays_titans.php');
-  await page.waitForSelector('#authModal.on, #ttRoot:not([hidden])');
-  if (await page.locator('#authModal.on').count()) { await page.fill('#lu', user); await page.fill('#lp', pw); await page.click('#lb'); }
   await page.waitForSelector('#ttRoot:not([hidden]) .tt-side', { timeout: 8000 });
 }
 
@@ -50,13 +45,14 @@ try {
   ok(a.page.url().includes('/login/index.php'), 'dashboard redirects to login without the pass');
   const html = await a.page.content();
   ok(!/24BD1A6658|JITESH|admin|reds|yogi|jai/i.test(html), 'login page contains no user details');
-  const post = async (pw, page = a.page) => page.evaluate(async ([u, p]) => { const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'x', password: p }) }); return [r.status, await r.json()]; }, [B + '/login/index.php', pw]);
-  let g = await post('not-it'); ok(g[0] === 401 && /Wrong password/.test(g[1].error), 'random password → Wrong password');
-  g = await post(GATE); ok(g[0] === 401 && /Wrong password/.test(g[1].error), 'gate phrase 1st time → Wrong password');
-  g = await post('not-it'); ok(g[0] === 401, 'wrong in between does not count');
-  g = await post(GATE); ok(g[0] === 401, 'gate phrase 2nd time → Wrong password');
-  r = await a.page.goto(ORIGIN + B + '/local/student/dashboard.php'); ok(a.page.url().includes('/login/index.php'), 'still locked after two tries');
-  g = await post(GATE); ok(g[0] === 200 && g[1].ok, 'gate phrase 3rd time → opens');
+  const post = async (u, pw, page = a.page) => page.evaluate(async ([url, u, p]) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: u, password: p }) }); return [r.status, await r.json()]; }, [B + '/login/index.php', u, pw]);
+  let g = await post('admin', 'not-it'); ok(g[0] === 401 && /Invalid/.test(g[1].error), 'wrong password refused');
+  g = await post('nobody', USER_PW); ok(g[0] === 401, 'unknown user refused');
+  g = await post('yogi', USER_PW); ok(g[0] === 401, 'old account yogi removed');
+  r = await a.page.goto(ORIGIN + B + '/local/student/dashboard.php'); ok(a.page.url().includes('/login/index.php'), 'still locked after wrong logins');
+  g = await post('raj', USER_PW); ok(g[0] === 200 && g[1].ok, 'raj can sign in');
+  await a.ctx.clearCookies();
+  await gateIn(a.page, 'admin', ADMIN_PW); ok(true, 'admin signs in on the login page');
   await a.page.goto(ORIGIN + B + '/local/student/dashboard.php');
   ok(await a.page.locator('.logout').innerText() === 'Log out (JITESH YADAV KMIT)', 'nav shows "Log out (JITESH YADAV)"');
   ok((await a.page.content()).indexOf(ADMIN_PW) < 0, 'page never contains passwords');
@@ -70,15 +66,14 @@ try {
 
   console.log('Titans lock');
   const anon = await fetch(ORIGIN + T + '/app.js'); ok(anon.status === 404, 'app.js hidden without portal pass');
-  const bad = await a.page.evaluate(async t => (await fetch(t + '/app.js', { credentials: 'same-origin' })).status, T); ok(bad === 401, 'app.js refused without Titans login');
   const lg = await a.page.evaluate(async t => (await fetch(t + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TT': '1' }, body: JSON.stringify({ username: 'admin', password: 'nope' }) })).status, T); ok(lg === 401, 'bad Titans password refused');
   const unk = await a.page.evaluate(async t => (await fetch(t + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TT': '1' }, body: JSON.stringify({ username: 'nobody', password: 'safari' }) })).status, T); ok(unk === 401, 'unknown user refused');
-  await openTitans(a.page, 'admin', ADMIN_PW);
+  await openTitans(a.page); ok(await a.page.locator('#authModal.on').count() === 0, 'Titans opens directly, no second login');
   ok(await a.page.locator('.tt-nav button', { hasText: 'Admin' }).count() === 1, 'admin sees the Admin tab');
 
   console.log('Second user + realtime');
-  const b = await newUser('reds'); await gateIn(b.page);
-  await openTitans(b.page, 'reds', USER_PW);
+  const b = await newUser('reds'); await gateIn(b.page, 'reds', USER_PW);
+  await openTitans(b.page);
   ok(await b.page.locator('.tt-nav button', { hasText: 'Admin' }).count() === 0, 'member has no Admin tab');
   ok(await b.page.locator('.tt-nav button', { hasText: 'Settings' }).count() === 1, 'member has a Settings tab');
   const mp = await b.page.evaluate(async t => (await fetch(t + '/admin/providers')).status, T); ok(mp === 200, 'member can manage AI providers');
@@ -108,8 +103,8 @@ try {
   await a.page.fill('input[aria-label="New username"]', 'newbie'); await a.page.fill('input[aria-label="New password"]', 'pass1234'); await a.page.click('button:has-text("Add user")');
   await a.page.waitForSelector('.tbl td:has-text("Newbie")', { timeout: 4000 }).then(() => ok(true, 'admin adds a user'), () => ok(false, 'admin adds a user'));
   const nl = await b.page.evaluate(async t => (await fetch(t + '/boot')).json().then(j => j.users.map(u => u.username)), T); ok(nl.includes('newbie'), 'new user shows up for others live');
-  const nb = await newUser('newbie'); await nb.page.goto(ORIGIN + B + '/login/index.php'); for (let i = 0; i < 3; i++) await post(GATE, nb.page);
-  const nlog = await nb.page.evaluate(async t => (await fetch(t + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TT': '1' }, body: JSON.stringify({ username: 'newbie', password: 'pass1234' }) })).status, T); ok(nlog === 200, 'new user can sign in');
+  const nb = await newUser('newbie'); await nb.page.goto(ORIGIN + B + '/login/index.php'); 
+  const nlog = (await post('newbie', 'pass1234', nb.page))[0]; ok(nlog === 200, 'new user can sign in');
   await a.page.locator('.tbl tr:has-text("Newbie") button:has-text("Disable")').click();
   await sleep(500);
   const dis = await nb.page.evaluate(async t => (await fetch(t + '/boot')).status, T); ok(dis === 401, 'disabled user is locked out immediately');
@@ -161,7 +156,7 @@ try {
   await b.page.waitForSelector('.ai-row.a .md:has-text("Echo from mock-large: second")', { timeout: 8000 }).then(() => ok(true, 'switching model mid-chat works'), () => ok(false, 'switching model mid-chat works'));
   await b.page.locator('.acts button[title=Regenerate]').click();
   await sleep(1500); ok(await b.page.locator('.ai-row.u').count() === 2, 'regenerate keeps the conversation intact');
-  await b.page.reload(); await openTitans(b.page, 'reds', USER_PW).catch(() => {});
+  await b.page.reload(); await gateIn(b.page, 'reds', USER_PW).catch(() => {}); await openTitans(b.page).catch(() => {});
   await b.page.locator('.tt-nav button', { hasText: 'AI assistant' }).click();
   await b.page.waitForSelector('.ai-it', { timeout: 4000 }).then(async () => { await b.page.locator('.ai-it').first().click(); await b.page.waitForSelector('.ai-row.u', { timeout: 3000 }); ok(await b.page.locator('.ai-row.u').count() === 2, 'chat history persists after reload'); }, () => ok(false, 'chat history persists after reload'));
 
@@ -169,8 +164,8 @@ try {
   const chats = await a.page.evaluate(async t => (await fetch(t + '/chats')).json(), T); ok(chats.chats.length === 1 && chats.chats[0].title === 'reverse a list', 'admin sees only his own AI chat, none of the member\'s');
 
   console.log('Logout');
-  await b.page.locator('.tt-me .ib.dng').click(); await b.page.waitForLoadState();
-  const after = await b.page.evaluate(async t => (await fetch(t + '/boot')).status, T); ok(after === 401, 'locking signs the member out');
+  await b.page.locator('.tt-me .ib.dng').click(); await b.page.waitForURL('**/login/index.php', { timeout: 6000 });
+  const after = await b.page.evaluate(async t => (await fetch(t + '/boot')).status, T); ok(after === 401 || after === 404, 'locking signs the member out');
 } catch (e) { fail++; console.log('FATAL', e); }
 finally {
   await browser.close(); srv.kill(); llm.close();

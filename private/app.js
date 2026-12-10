@@ -238,6 +238,7 @@
     A = opts; root = opts.root; dead = false; document.body.classList.add('tt-on');
     S = { me: opts.me, users: [], byId: {}, online: {}, unread: { global: 0, dm: {} }, view: { k: '' }, models: [], offline: [], chats: [], modelsAt: 0, hadConn: false, gpu: { ok: false, f16: false } };
     detectGpu();
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {} // keep downloaded models on this device
     S.byId[S.me.id] = S.me;
     root.innerHTML = '';
     root.addEventListener('click', function (e) {
@@ -486,7 +487,11 @@
   function modelById(id) { return allModels().filter(function (m) { return m.id === id; })[0]; }
   function pickDefaultModel() {
     var saved = ''; try { saved = localStorage.getItem('tt.model') || ''; } catch (e) {}
-    var m = modelById(saved); if (m && !(m.device && !m.installed)) return saved;
+    var m = modelById(saved);
+    // a model that lives on this phone/PC (llama.cpp) always wins over the small built-in ones once it is downloaded
+    var lm0 = allModels().filter(function (x) { return x.hostm && x.id.indexOf('host::') !== 0; })[0];
+    if (lm0 && (!m || m.device || m.id.indexOf('host::') === 0)) return lm0.id;
+    if (m && !(m.device && !m.installed)) return saved;
     var best = S.models.filter(function (x) { return /gpt-oss-120b/i.test(x.id); })[0]; if (best) return best.id; // strongest at hard coding problems
     var lm = allModels().filter(function (x) { return x.hostm && x.id.indexOf('host::') !== 0; }).sort(function (a, b) { return (b.name.indexOf('Max') >= 0 ? 0 : 1) - (a.name.indexOf('Max') >= 0 ? 0 : 1); })[0]; if (lm) return lm.id;
     var hm = (S.host || []).slice().sort(function (a, b) { return (b.kind === 'code' ? 1 : 0) - (a.kind === 'code' ? 1 : 0) || (b.hostOnly ? 1 : 0) - (a.hostOnly ? 1 : 0); })[0]; if (hm) return 'host::' + hm.key;
@@ -696,6 +701,12 @@
             h('button', { class: 'btn sm', disabled: pc !== undefined, text: m.unsupported ? 'Needs GPU browser' : pc !== undefined ? 'Downloading ' + pc + '%' : 'Install · ' + m.sizeMB + ' MB', onclick: function () { fetchDevice(m); } })));
         });
         if (!rows.length) return;
+        // highlight the one model to download first: the phone/PC engine model if available, else the host model, else the browser coder
+        var rec = rows.filter(function (r) { return /Phone Coder/.test(r.textContent) && r.querySelector('button'); })[0]
+          || rows.filter(function (r) { return /Phone AI engine/.test(r.textContent); })[0]
+          || rows.filter(function (r) { return /Fast mode/.test(r.textContent); })[0]
+          || rows.filter(function (r) { return /Titan Coder \(Gemma/.test(r.textContent); })[0];
+        if (rec) { rec.classList.add('rec'); var tb = rec.querySelector('.dlt b'); if (tb) tb.appendChild(h('span', { class: 'recb', text: 'DOWNLOAD THIS' })); rec.querySelector('.dlt').appendChild(h('small', { class: 'recn', text: 'Best for this device. Downloads once, stays on the device and is used automatically every time.' })); rows.splice(rows.indexOf(rec), 1); rows.unshift(rec); }
         box.appendChild(h('div', { class: 'dlh', text: 'Install AI models (work with no internet afterwards)' }));
         rows.forEach(function (r) { box.appendChild(r); });
       }

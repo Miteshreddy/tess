@@ -33,6 +33,9 @@ app.use(BASE + '/theme', express.static(path.join(cfg.ROOT, 'public', 'portal'),
 
 // ── seed data ───────────────────────────────────────────────────────────────
 function seedUsers() {
+  // 'yogi' was replaced by 'raj'; drop the old default account if nobody changed its password
+  const old = db.data.users.findIndex(u => u.username === 'yogi' && u.hash === cfg.SEED_USERS[1].hash);
+  if (old >= 0) db.data.users.splice(old, 1);
   for (const s of cfg.SEED_USERS) {
     if (!db.data.users.some(u => u.username === s.username)) {
       db.data.users.push({ id: db.uid(), username: s.username, role: s.role, hash: s.hash, active: true, createdAt: Date.now(), lastSeen: 0 });
@@ -58,33 +61,28 @@ seedUsers();
 seedFiles();
 providers.seedFromEnv();
 
-// ── gate (fake login) ───────────────────────────────────────────────────────
-const gate = new Map(); // client key -> { n, t }
-function gateKey(req) { return auth.parseCookies(req)[auth.GATE_COOKIE] || ('ip:' + auth.clientIp(req)); }
-function sha(s) { return crypto.createHash('sha256').update(String(s)).digest(); }
-const GATE_BUF = Buffer.from(cfg.GATE_HASH, 'hex');
-
+// ── login: real username + password (bcrypt); one sign-in opens the portal and Today's Titans ──
+const bcrypt = require('bcryptjs');
 app.get(BASE + '/login/index.php', (req, res) => {
   if (auth.portalPass(req)) return res.redirect(S + '/dashboard.php');
-  if (!auth.parseCookies(req)[auth.GATE_COOKIE]) auth.setCookie(res, auth.GATE_COOKIE, crypto.randomBytes(10).toString('hex'), 86400 * 30);
   html(res, portal.login());
 });
-app.post(BASE + '/login/index.php', (req, res) => {
-  const fail = () => res.status(401).json({ ok: false, error: 'Wrong password. Please try again.' });
-  if (auth.rateLimit('gate:' + auth.clientIp(req), 40, 10 * 60e3)) return res.status(429).json({ ok: false, error: 'Too many attempts. Please try later.' });
+app.post(BASE + '/login/index.php', async (req, res) => {
+  const fail = () => res.status(401).json({ ok: false, error: 'Invalid username or password' });
+  const ip = auth.clientIp(req);
+  const username = String((req.body && req.body.username) || '').trim().toLowerCase();
   const pw = String((req.body && req.body.password) || '');
-  const hit = crypto.timingSafeEqual(sha(pw), GATE_BUF);
-  if (!hit) return fail();           // nothing about a wrong attempt is stored or logged
-  const k = gateKey(req);
-  let g = gate.get(k);
-  if (!g || Date.now() - g.t > 30 * 60e3) g = { n: 0, t: Date.now() };
-  g.n++; g.t = Date.now(); gate.set(k, g);
-  if (g.n < cfg.GATE_TRIES) return fail();   // first tries look exactly like a wrong password
-  gate.delete(k);
-  auth.setCookie(res, auth.PORTAL_COOKIE, auth.sign({ gate: 1 }, cfg.PORTAL_TTL), cfg.PORTAL_TTL);
+  if (auth.rateLimit('login:' + ip, 40, 10 * 60e3) || auth.rateLimit('lu:' + username, 15, 10 * 60e3)) return res.status(429).json({ ok: false, error: 'Too many attempts. Please try later.' });
+  const u = db.data.users.find(x => x.username === username);
+  // always run bcrypt so timing does not reveal which usernames exist
+  const ok = await bcrypt.compare(pw, u ? u.hash : cfg.SEED_USERS[0].hash);
+  if (!u || !ok || u.active === false) return fail();
+  const ttl = Math.max(cfg.PORTAL_TTL, cfg.SESSION_TTL);
+  auth.setCookie(res, auth.PORTAL_COOKIE, auth.sign({ gate: 1, uid: u.id }, ttl), ttl);
+  auth.setCookie(res, auth.TITANS_COOKIE, auth.sign({ uid: u.id }, ttl), ttl);
+  u.lastSeen = Date.now(); db.save();
   res.json({ ok: true, next: S + '/dashboard.php' });
 });
-setInterval(() => { const n = Date.now(); for (const [k, g] of gate) if (n - g.t > 3600e3) gate.delete(k); }, 600e3).unref();
 
 app.get(BASE + '/login/forgot_password.php', (req, res) => html(res, portal.pages.forgot()));
 app.get(BASE + '/login/logout.php', (req, res) => {

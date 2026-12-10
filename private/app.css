@@ -194,3 +194,7 @@ body.tt-on .help-fab{display:none}
   .tt-top{padding:8px 10px}.fwrap,.adm{padding:12px}
   .bub .del{display:grid;opacity:.55}
 }
+
+.dlrow.rec{border:2px solid #2d73b8;background:#eef5fc;border-radius:10px;padding:10px 12px;margin:6px 0;box-shadow:0 0 0 4px rgba(45,115,184,.12)}
+.recb{display:inline-block;margin-left:8px;background:#e8590c;color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:999px;vertical-align:middle}
+.dlt .recn{display:block;color:#1c5d99;font-weight:600;margin-top:2px}
