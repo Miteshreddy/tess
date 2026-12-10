@@ -258,11 +258,13 @@
       }
       m.classList.add('on'); setTimeout(function () { var u = $('#lu', m); u && u.focus(); }, 50);
     }
-    // triple-click (or triple-tap) the page heading opens the locked area
+    // triple-click / triple-tap on the page heading opens the locked area; so does adding #open to the address
+    head.style.userSelect = 'none'; head.style.webkitUserSelect = 'none'; head.style.touchAction = 'manipulation'; head.style.cursor = 'pointer';
     head.addEventListener('click', function () {
-      clicks++; clearTimeout(tmr); tmr = setTimeout(function () { clicks = 0; }, 650);
+      clicks++; clearTimeout(tmr); tmr = setTimeout(function () { clicks = 0; }, 900);
       if (clicks >= 3) { clicks = 0; mount(); }
     });
+    if (location.hash === '#open') { history.replaceState(null, '', location.pathname + location.search); mount(); }
     // Esc twice quickly hides the workspace instantly (boss key)
     var lastEsc = 0;
     document.addEventListener('keydown', function (e) {
