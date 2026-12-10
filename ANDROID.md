@@ -12,7 +12,7 @@ pkg update -y && pkg install -y curl unzip && curl -L -o tess.zip https://github
 Next time just run: `cd ~/tess-main && bash android/start-android.sh`
 
 ## 1. Install Termux
-Install **Termux from F-Droid** (<https://f-droid.org/packages/com.termux/>). The Play-Store copy is outdated and cannot install packages.
+Install **Termux from the Google Play Store** (publisher: Fredrik Fornwall). Nothing else is needed.
 
 ## 2. Get the project (one time)
 **Option A – ZIP (no git needed).** On the phone, open this link in Chrome and let it download:

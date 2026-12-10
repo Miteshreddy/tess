@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# One-time setup inside Termux (https://f-droid.org/packages/com.termux/)
+# One-time setup inside Termux (install Termux from the Google Play Store)
 set -e
 pkg update -y
 pkg install -y nodejs
