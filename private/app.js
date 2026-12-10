@@ -172,6 +172,7 @@
     }
     flush(); return out;
   }
+  var COPYSVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
   function md(src) {
     var parts = String(src).split('```'), out = '';
     for (var i = 0; i < parts.length; i++) {
@@ -179,13 +180,16 @@
       if (i % 2) {
         var nl = p.indexOf('\n'), lang = '', code = p;
         if (nl >= 0) { lang = p.slice(0, nl).trim(); code = p.slice(nl + 1); }
-        out += '<pre><div class="tph"><span>' + esc(lang || 'code') + '</span><button data-copy="1">Copy</button></div><code>' + esc(code.replace(/\n$/, '')) + '</code></pre>';
+        out += '<pre><div class="tph"><span>' + esc(lang || 'code') + '</span><button data-copy="1" type="button" title="Copy code" aria-label="Copy code">' + COPYSVG + '<em>Copy code</em></button></div><code>' + esc(code.replace(/\n$/, '')) + '</code></pre>';
       } else out += blocks(p);
     }
     return out;
   }
   function copyText(t) {
-    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t).catch(function () { return legacyCopy(t); });
+    return legacyCopy(t);
+  }
+  function legacyCopy(t) {
     var ta = h('textarea', { style: 'position:fixed;opacity:0' }); ta.value = t; document.body.appendChild(ta); ta.select();
     try { document.execCommand('copy'); } catch (e) {} ta.remove(); return Promise.resolve();
   }
@@ -237,7 +241,10 @@
     root.innerHTML = '';
     root.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-copy]');
-      if (b) { var code = b.closest('pre').querySelector('code'); copyText(code.textContent).then(function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1200); }); }
+      if (b) {
+        var code = b.closest('pre').querySelector('code'), label = b.querySelector('em');
+        copyText(code.textContent).then(function () { if (label) label.textContent = 'Copied!'; b.classList.add('ok'); setTimeout(function () { if (label) label.textContent = 'Copy code'; b.classList.remove('ok'); }, 1500); }).catch(function () { if (label) label.textContent = 'Press Ctrl+C'; });
+      }
     });
     api('/boot').then(function (b) {
       S.me = b.me; S.users = b.users; S.unread = b.unread || S.unread; S.byId = {}; b.users.forEach(function (u) { S.byId[u.id] = u; }); S.byId[S.me.id] = S.me; S.maxMB = b.settings.maxUploadMB;
