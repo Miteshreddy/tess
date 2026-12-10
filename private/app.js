@@ -468,7 +468,7 @@
   }
   function allModels() {
     var out = S.models.map(function (m) { return m; });
-    S.offline.forEach(function (t) { out.push({ id: 'local::' + t.key, name: t.label, provider: 'On this device (no internet)', device: true, installed: t.installed, free: true }); });
+    S.offline.forEach(function (t) { out.push({ id: 'local::' + t.key, key: t.key, name: t.label, provider: 'On this device (no internet)', device: true, installed: t.installed, free: true, code: t.kind === 'code', sizeMB: t.sizeMB, note: t.note }); });
     return out;
   }
   function modelById(id) { return allModels().filter(function (m) { return m.id === id; })[0]; }
@@ -518,13 +518,30 @@
         ml.innerHTML = ''; var f = q.value.trim().toLowerCase(), last = '', n = 0;
         allModels().filter(function (m) { return !f || (m.name + ' ' + m.provider).toLowerCase().indexOf(f) >= 0; }).forEach(function (m) {
           if (m.provider !== last) { ml.appendChild(h('div', { class: 'grp', text: m.provider })); last = m.provider; }
-          var dis = m.device && !m.installed;
-          ml.appendChild(h('button', { class: 'mopt' + (m.id === model ? ' on' : ''), title: dis ? 'Not downloaded yet – ask the admin (Admin → On-device models)' : '', onclick: function () { if (dis) return toast('Not downloaded yet. Ask the admin to install it.', true); setModel(m.id); pop.remove(); } },
-            h('span', { text: m.name }), m.free ? h('span', { class: 'tag free', text: 'FREE' }) : null, m.vision ? h('span', { class: 'tag', text: 'VISION' }) : null, m.device ? h('span', { class: 'tag dev', text: dis ? 'NOT INSTALLED' : 'OFFLINE' }) : null)); n++;
+          var dis = m.device && !m.installed, pc = dl[m.key];
+          ml.appendChild(h('button', { class: 'mopt' + (m.id === model ? ' on' : ''), title: m.note || '', onclick: function () { if (dis) { if (pc === undefined) fetchDevice(m); return; } setModel(m.id); pop.remove(); } },
+            h('span', { text: m.name }), m.code ? h('span', { class: 'tag code', text: 'CODE' }) : null, m.free ? h('span', { class: 'tag free', text: 'FREE' }) : null, m.vision ? h('span', { class: 'tag', text: 'VISION' }) : null,
+            m.device ? h('span', { class: 'tag dev', text: dis ? (pc !== undefined ? 'DOWNLOADING ' + pc + '%' : 'GET · ' + m.sizeMB + ' MB') : 'OFFLINE' }) : null)); n++;
         });
         if (!n) ml.appendChild(h('div', { class: 'sys', style: 'margin:16px', text: S.models.length ? 'No match.' : 'No AI providers are connected yet. ' + (S.me.role === 'admin' ? 'Add one in Admin → AI providers.' : 'Ask the admin to add one.') }));
       }
-      q.addEventListener('input', draw); draw(); pickHost.appendChild(pop); setTimeout(function () { q.focus(); }, 20);
+      q.addEventListener('input', draw); draw(); repaintPick = function () { if (pop.isConnected) draw(); }; pickHost.appendChild(pop); setTimeout(function () { q.focus(); }, 20);
+    }
+    var dl = {}, repaintPick = null;
+    async function fetchDevice(m) {
+      var ok = await confirmBox('Download ' + m.name + '?', 'About ' + m.sizeMB + ' MB, one time (needs internet now). After that it runs fully offline on this device.', 'Download');
+      if (!ok) return;
+      try { await api('/offline/' + m.key + '/download', { method: 'POST', body: {} }); } catch (e) { return toast(e.message, true); }
+      dl[m.key] = 0; if (repaintPick) repaintPick(); toast('Downloading ' + m.name + '…');
+      (function poll() {
+        api('/offline').then(function (r) {
+          var t = r.offline.filter(function (k) { return k.key === m.key; })[0]; if (!t) return;
+          S.offline = S.offline.map(function (o) { return o.key === t.key ? Object.assign({}, o, { installed: t.installed }) : o; });
+          if (t.installed) { delete dl[m.key]; toast(m.name + ' is ready – works offline now.'); loadModels(); setModel(m.id); if (repaintPick) repaintPick(); return; }
+          if (t.job.state === 'error') { delete dl[m.key]; if (repaintPick) repaintPick(); return toast('Download failed: ' + t.job.error, true); }
+          dl[m.key] = t.job.total ? Math.min(99, Math.round(t.job.done / t.job.total * 100)) : 0; if (repaintPick) repaintPick(); setTimeout(poll, 1200);
+        }).catch(function () { setTimeout(poll, 3000); });
+      })();
     }
     function setModel(id) {
       model = id; try { localStorage.setItem('tt.model', id); } catch (e) {} paintModel();
@@ -657,7 +674,7 @@
 
     function runLocal(m, o, body, status, onTok, finish, fail, getAcc) {
       var key = m.id.slice(7), tier = S.offline.filter(function (t) { return t.key === key; })[0];
-      var hist = [{ role: 'system', content: 'You are Titan, a friendly and concise assistant running fully offline on the user\'s own device. Answer clearly. Use short code blocks when helpful.' }];
+      var hist = [{ role: 'system', content: tier.system || 'You are Titan, a friendly and concise assistant running fully offline on the user\'s own device. Answer clearly. Use short code blocks when helpful.' }];
       var msgs = chat.messages.slice(); if (o.regenerate) { /* last is user */ }
       msgs.slice(-9).forEach(function (x) { hist.push({ role: x.role === 'assistant' ? 'assistant' : 'user', content: x.content || '' }); });
       var userText = o.regenerate ? null : o.text, started = false, finished = false;
@@ -682,7 +699,7 @@
       function onerr(e) { if (finished) return; finished = true; cleanup(); fail('The on-device model could not start (' + (e.message || 'worker error') + ').'); }
       w.addEventListener('message', onmsg); w.addEventListener('error', onerr);
       ctrl = { abort: function () { w.postMessage({ type: 'stop' }); } };
-      w.postMessage({ type: 'gen', repo: tier.repo, dtype: tier.dtype, messages: hist, max: 700 });
+      w.postMessage({ type: 'gen', repo: tier.repo, dtype: tier.dtype, messages: hist, max: tier.max || 700, temp: tier.temp || 0, rep: tier.rep || 0 });
     }
 
     v.cleanup = function () { document.removeEventListener('click', closePick); if (streaming) stop(); };
@@ -835,14 +852,10 @@
           h('div', null, h('button', { class: 'btn', text: 'Save settings', onclick: async function () {
             try { var r = await api('/admin/settings', { method: 'PUT', body: { systemPrompt: sp.value, blocklist: bl.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), maxUploadMB: +mx.value } }); S.maxMB = r.settings.maxUploadMB; msg.textContent = 'Saved.'; loadModels(true); } catch (e) { msg.textContent = e.message; }
           } }), ' ', msg))));
-      var lanBox = h('div', { class: 'tcard' }, h('h3', { text: 'Open from other devices' }), h('p', { class: 'sub', text: 'Phones and laptops on the same Wi-Fi / LAN can open the site at one of these addresses (keep this computer running):' }));
-      content.appendChild(lanBox);
       content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Maintenance' }), h('p', { class: 'sub', text: 'Clear the global chat history for everyone. This cannot be undone.' }),
         h('button', { class: 'btn dg', text: 'Clear global chat', onclick: async function () { if (await confirmBox('Clear global chat?', 'All global messages are deleted for everyone.', 'Clear', true)) { try { await api('/admin/global/clear', { method: 'POST', body: {} }); toast('Global chat cleared'); } catch (e) { toast(e.message, true); } } } })));
       api('/admin/settings').then(function (r) {
         sp.value = r.settings.systemPrompt || ''; bl.value = (r.settings.blocklist || []).join(', '); mx.value = r.settings.maxUploadMB;
-        (r.lan || []).forEach(function (u) { lanBox.appendChild(h('div', { style: 'margin:4px 0' }, h('code', { text: u }), ' ', h('button', { class: 'btn sm', text: 'Copy', onclick: function () { copyText(u).then(function () { toast('Copied'); }); } }))); });
-        if (!(r.lan || []).length) lanBox.appendChild(h('div', { class: 'note', text: 'No network connection detected.' }));
       }).catch(function (e) { msg.textContent = e.message; });
     }
     show();

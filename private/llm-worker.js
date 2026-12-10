@@ -48,7 +48,7 @@ self.onmessage = async (e) => {
       let n = 0;
       const streamer = new TextStreamer(tokenizer, { skip_prompt: true, skip_special_tokens: true, callback_function: t => { n++; postMessage({ type: 'tok', text: t }); } });
       const inputs = tokenizer.apply_chat_template(m.messages, { add_generation_prompt: true, return_dict: true });
-      await model.generate({ ...inputs, max_new_tokens: m.max || 512, do_sample: true, temperature: 0.4, top_p: 0.9, repetition_penalty: 1.1, streamer, stopping_criteria: stopper });
+      await model.generate({ ...inputs, max_new_tokens: m.max || 512, do_sample: true, temperature: m.temp || 0.4, top_p: 0.9, repetition_penalty: m.rep || 1.1, streamer, stopping_criteria: stopper });
       postMessage({ type: 'done', n });
     }
   } catch (err) { postMessage({ type: 'error', error: String(err && err.message || err), stack: String(err && err.stack || '').slice(0, 800) }); }

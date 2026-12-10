@@ -8,3 +8,5 @@ server-run.log
 *.log
 .DS_Store
 vendor/transformers.min.js
+
+.node/

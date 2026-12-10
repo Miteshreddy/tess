@@ -16,7 +16,7 @@ termux-setup-storage                      # tap "Allow" – needed once
 pkg update -y && pkg install -y unzip
 cd ~ && unzip ~/storage/downloads/tess-claude-nice-brown-joit02.zip
 cd tess-claude-nice-brown-joit02
-bash android/termux-install.sh            # installs Node.js + the site's components (needs internet once)
+bash android/termux-install.sh            # installs Node.js (needs internet once; the site's components are already in the folder)
 ```
 If the zip file has another name, run `ls ~/storage/downloads` and use that name.
 
@@ -41,7 +41,10 @@ The small model **Titan Nano (SmolLM2 135M)** is already inside the project. The
 itself automatically – nothing to download. In **Today's Titans → AI assistant** pick the model tagged **OFFLINE**; it runs
 inside Chrome with WebAssembly, so airplane mode is fine. (The first answer takes a few seconds while the model loads.)
 
-Want better answers? Download the bigger one once (needs internet, ~390 MB, needs ~1.5 GB free RAM):
+**Coding questions:** in the AI assistant open the model picker and tap **Titan Coder (Gemma 3 1B) – GET · 870 MB**. It downloads once
+(needs internet and ~3 GB free RAM) and then answers any coding question offline. Or from Termux: `node tools/get-model.js coder`.
+
+Want better general answers? Download the bigger chat model once (needs internet, ~390 MB, needs ~1.5 GB free RAM):
 ```bash
 node tools/get-model.js mini     # SmolLM2 360M
 ```
