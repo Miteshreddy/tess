@@ -11,7 +11,7 @@ const auth = require('./lib/auth');
 const portal = require('./lib/portal');
 const D = require('./lib/portal-data');
 const providers = require('./lib/providers');
-require('./lib/bundled').restore();
+if (require('./lib/config').LOCAL_MODELS) require('./lib/bundled').restore();
 const titans = require('./lib/titans-api');
 
 const app = express();
@@ -154,8 +154,8 @@ const server = app.listen(cfg.PORT, '0.0.0.0', () => {
   const lan = lanMod.addresses(cfg.PORT);
   if (lan.length) banner(lan);
   else lanMod.probe(cfg.PORT, p => banner(p ? [p] : []));
-  providers.autodetectLocal().then(() => providers.refreshAll(true)).catch(() => {});
-  require('./lib/llama').autostart(titans.llamaReady).catch(() => {}); // starts llama.cpp with the best downloaded GGUF model, if any
+  if (cfg.LOCAL_MODELS) providers.autodetectLocal().then(() => providers.refreshAll(true)).catch(() => {}); else providers.refreshAll(true).catch(() => {});
+  if (cfg.LOCAL_MODELS) require('./lib/llama').autostart(titans.llamaReady).catch(() => {}); // starts llama.cpp with the best downloaded GGUF model, if any
 });
 server.on('error', err => {
   console.error(err.code === 'EADDRINUSE' ? `Port ${cfg.PORT} is already in use. Stop the other process or set PORT=...` : 'Server failed: ' + err.message);

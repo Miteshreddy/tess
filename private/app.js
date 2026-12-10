@@ -487,12 +487,12 @@
   function modelById(id) { return allModels().filter(function (m) { return m.id === id; })[0]; }
   function pickDefaultModel() {
     var saved = ''; try { saved = localStorage.getItem('tt.model') || ''; } catch (e) {}
-    var m = modelById(saved);
+    var m = modelById(saved); if (m && m.ok === false) m = null; // its key/provider is failing: choose a working one
     // a model that lives on this phone/PC (llama.cpp) always wins over the small built-in ones once it is downloaded
     var lm0 = allModels().filter(function (x) { return x.hostm && x.id.indexOf('host::') !== 0; })[0];
     if (lm0 && (!m || m.device || m.id.indexOf('host::') === 0)) return lm0.id;
     if (m && !(m.device && !m.installed)) return saved;
-    var best = S.models.filter(function (x) { return /gpt-oss-120b/i.test(x.id); })[0]; if (best) return best.id; // strongest at hard coding problems
+    var best = S.models.filter(function (x) { return /gpt-oss-120b/i.test(x.id); }).sort(function (a, b) { return (b.ok ? 1 : 0) - (a.ok ? 1 : 0); })[0]; if (best) return best.id; // strongest at hard coding problems
     var lm = allModels().filter(function (x) { return x.hostm && x.id.indexOf('host::') !== 0; }).sort(function (a, b) { return (b.name.indexOf('Max') >= 0 ? 0 : 1) - (a.name.indexOf('Max') >= 0 ? 0 : 1); })[0]; if (lm) return lm.id;
     var hm = (S.host || []).slice().sort(function (a, b) { return (b.kind === 'code' ? 1 : 0) - (a.kind === 'code' ? 1 : 0) || (b.hostOnly ? 1 : 0) - (a.hostOnly ? 1 : 0); })[0]; if (hm) return 'host::' + hm.key;
     var c = S.models.filter(function (x) { return !x.local; })[0] || S.models[0]; if (c) return c.id;
@@ -674,7 +674,7 @@
         if (ll.termux || ll.found) {
           var admin2 = true; // every member may install models
           if (!ll.found) {
-            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: 'Titan Phone Coder (Phi-4 mini 3.8B)' }), h('small', { text: 'Runs on this phone\'s own processor, no internet needed after install. One tap installs the engine and the 2.4 GB model, starts it and selects it.' })),
+            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: ((ll.tiers || [])[0] || {}).label || 'Titan Reasoner' }), h('small', { text: 'Runs on this phone\'s own processor, no internet needed after install. One tap installs the engine and the ' + ((((ll.tiers || [])[0] || {}).sizeMB || 7360) / 1000).toFixed(1) + ' GB model, starts it and selects it.' })),
               admin2 ? h('button', { class: 'btn sm', disabled: llBusy, text: llBusy ? (ll.binJob && ll.binJob.state === 'running' ? 'Installing…' : 'Working…') : 'Install', onclick: enableLlama }) : h('span', { class: 'note', text: 'Ask the admin' })));
           } else {
             (ll.tiers || []).forEach(function (t) {
@@ -694,8 +694,8 @@
         });
         if (!rows.length) return;
         // highlight the one model to download first: the phone/PC engine model if available, else the host model, else the browser coder
-        var rec = rows.filter(function (r) { return /Phone Coder/.test(r.textContent) && r.querySelector('button'); })[0]
-          || rows.filter(function (r) { return /Phone Coder/.test(r.textContent); })[0];
+        var rec = rows.filter(function (r) { return /Titan Reasoner/.test(r.textContent) && r.querySelector('button'); })[0]
+          || rows.filter(function (r) { return /Titan Reasoner/.test(r.textContent); })[0];
         if (rec) { rec.classList.add('rec'); var tb = rec.querySelector('.dlt b'); if (tb) tb.appendChild(h('span', { class: 'recb', text: 'DOWNLOAD THIS' })); rec.querySelector('.dlt').appendChild(h('small', { class: 'recn', text: 'Best for this device. Downloads once, stays on the device and is used automatically every time.' })); rows.splice(rows.indexOf(rec), 1); rows.unshift(rec); }
         box.appendChild(h('div', { class: 'dlh', text: 'Install AI models (work with no internet afterwards)' }));
         rows.forEach(function (r) { box.appendChild(r); });
@@ -771,7 +771,7 @@
         if (res.status === 401) { onLocked(); return; }
         if (!res.ok) { var j = {}; try { j = await res.json(); } catch (e) {} if (!o.regenerate) chat.messages.pop(); fail(j.error || 'Request failed (' + res.status + ')'); if (!o.regenerate) comp.setText(o.text); return; }
         var rd = res.body.getReader(), dec = new TextDecoder(), buf = '', done = false;
-        status.textContent = 'Thinking…';
+        status.textContent = 'Thinking…'; var thinkN = 0, t0think = Date.now();
         while (true) {
           var r = await rd.read(); if (r.done) break;
           buf += dec.decode(r.value, { stream: true }); var ix;
@@ -779,7 +779,8 @@
             var line = buf.slice(0, ix); buf = buf.slice(ix + 1); if (!line.trim()) continue;
             var ev; try { ev = JSON.parse(line); } catch (e) { continue; }
             if (ev.t === 'start') { if (ev.title && ev.title !== chat.title) { chat.title = ev.title; titleEl.textContent = ev.title; var li = S.chats.filter(function (c) { return c.id === chat.id; })[0]; if (li) { li.title = ev.title; paintList(); } } }
-            else if (ev.t === 'q') { status.textContent = 'Waiting for ' + (ev.n - 1) + ' other request' + (ev.n > 2 ? 's' : '') + ' on the host…'; }
+            else if (ev.t === 'q' && ev.n < 0) { thinkN = (thinkN || 0) + 1; status.textContent = 'Thinking step by step… (' + Math.round((Date.now() - t0think) / 1000) + ' s)'; }
+            else if (ev.t === 'q') { status.textContent = ev.wait ? 'API limit reached – retrying in ' + ev.n + ' s…' : 'Waiting for ' + (ev.n - 1) + ' other request' + (ev.n > 2 ? 's' : '') + ' on the host…'; }
             else if (ev.t === 'd') { status.textContent = ''; onTok(ev.v); }
             else if (ev.t === 'err') { fail(ev.error); done = true; }
             else if (ev.t === 'done') { finish(); done = true; }
@@ -884,7 +885,7 @@
     v.cleanup = function () { timers.forEach(clearInterval); };
     function drawTabs() {
       tabs.innerHTML = '';
-      (isAdm ? [['users', 'Users']] : []).concat([['providers', 'AI providers'], ['device', 'On-device models'], ['settings', 'Settings']]).forEach(function (t) {
+      (isAdm ? [['users', 'Users']] : []).concat([['providers', 'AI providers']], (S.offline || []).length ? [['device', 'On-device models']] : [], [['settings', 'Settings']]).forEach(function (t) {
         tabs.appendChild(h('button', { class: v.tab === t[0] ? 'on' : '', text: t[1], onclick: function () { v.tab = t[0]; show(); } }));
       });
     }
@@ -923,28 +924,26 @@
     function tabProviders() {
       var presets = {}, list = h('div'), err = h('div', { class: 'note er' });
       var sel = h('select', { 'aria-label': 'Provider' }), nm = h('input', { placeholder: 'Display name (optional)' }), url = h('input', { placeholder: 'https://…/v1', spellcheck: 'false', autocapitalize: 'off' }), key = h('input', { type: 'password', placeholder: 'API key', autocomplete: 'new-password', spellcheck: 'false' });
-      var addB = h('button', { class: 'btn', text: 'Add & fetch models' });
-      sel.addEventListener('change', function () { var p = presets[sel.value]; url.value = p ? p.baseUrl : ''; key.placeholder = p && p.type === 'ollama' ? 'No key needed' : 'API key'; });
-      addB.addEventListener('click', async function () {
-        err.textContent = ''; addB.disabled = true; addB.textContent = 'Checking…';
-        var body = { preset: sel.value, name: nm.value, baseUrl: url.value, key: key.value };
-        try {
-          try { await api('/admin/providers', { method: 'POST', body: body }); }
-          catch (e) { if (e.data && e.data.canForce && await confirmBox('Could not reach the provider', e.message + '\n\nAdd it anyway? Models will be fetched again on refresh.', 'Add anyway')) await api('/admin/providers', { method: 'POST', body: Object.assign({ force: true }, body) }); else throw e; }
-          key.value = ''; nm.value = ''; toast('Provider added – models are now in the chatbot'); loadModels(true); load();
-        } catch (e) { err.textContent = e.message; }
-        addB.disabled = false; addB.textContent = 'Add & fetch models';
-      });
-      content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Connect an AI provider' }),
-        h('p', { class: 'sub' }, h('b', { text: 'Best for hard LeetCode: ' }), 'pick Groq, paste a free key from console.groq.com/keys, then choose openai/gpt-oss-120b in the chatbot.'),
-        h('p', { class: 'sub', text: 'Paste an API key. Models are discovered automatically and appear in the chatbot for everyone; the list refreshes itself every few minutes and whenever the page reloads.' }),
-        h('div', { class: 'frm' }, h('label', null, 'Provider', sel), h('label', null, 'Name', nm)),
-        h('div', { class: 'frm', style: 'margin-top:10px' }, h('label', { style: 'flex:2' }, 'Base URL', url), h('label', { style: 'flex:2' }, 'API key', key), addB), err,
-        h('p', { class: 'note', style: 'margin:10px 0 0', text: 'Keys are stored on the server only and are never sent to browsers. Local models (Ollama, llama.cpp) need no key.' })));
+      var addB = h('button', { class: 'btn', text: 'Add key' });
+      key.setAttribute('placeholder', 'Paste any API key (Groq, OpenAI, Gemini, Anthropic, OpenRouter…)');
+      async function addKey() {
+        if (!key.value.trim()) { err.textContent = 'Paste an API key first.'; return; }
+        err.textContent = ''; addB.disabled = true; addB.textContent = 'Detecting…';
+        try { var r = await api('/admin/providers', { method: 'POST', body: { preset: 'auto', key: key.value.trim() } }); key.value = ''; toast((r.detected || 'Provider') + ' key added – its models are now in the chatbot'); loadModels(true); load(); }
+        catch (e) { err.textContent = e.message; }
+        addB.disabled = false; addB.textContent = 'Add key';
+      }
+      addB.addEventListener('click', addKey);
+      key.addEventListener('keydown', function (e) { if (e.key === 'Enter') addKey(); });
+      content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Add an API key' }),
+        h('p', { class: 'sub', text: 'Just paste the key. The site works out which company it belongs to and loads its models for everyone.' }),
+        h('p', { class: 'sub' }, h('b', { text: 'Best for hard LeetCode: ' }), 'a free Groq key from console.groq.com/keys, then pick GPT OSS 120B in the chatbot.'),
+        h('div', { class: 'frm' }, h('label', { style: 'flex:3' }, 'API key', key), addB), err,
+        h('p', { class: 'note', style: 'margin:10px 0 0', text: 'Keys are stored on the server only and are never sent to browsers.' })));
       content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Connected providers' }), list));
       async function load() {
         var r = await api('/admin/providers'); presets = r.presets;
-        if (!sel.options.length) { Object.keys(presets).forEach(function (k) { sel.appendChild(h('option', { value: k, text: presets[k].name })); }); sel.value = 'groq'; url.value = presets.groq.baseUrl; }
+        if (false) { Object.keys(presets).forEach(function (k) { sel.appendChild(h('option', { value: k, text: presets[k].name })); }); sel.value = 'groq'; url.value = presets.groq.baseUrl; }
         list.innerHTML = '';
         if (!r.providers.length) list.appendChild(h('div', { class: 'note', text: 'Nothing connected yet.' }));
         r.providers.forEach(function (p) {

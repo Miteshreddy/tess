@@ -12,7 +12,7 @@ setTimeout(() => {
       if (req.url === '/v1/models') { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ data: [{ id: alias }] })); }
       if (req.url === '/v1/chat/completions') {
         const j = JSON.parse(body || '{}'); const sys = (j.messages[0] || {}).content || ''; const last = j.messages.filter(m => m.role === 'user').pop();
-        const reply = `Phone engine (${alias}, ctx ${ctx}) says: ${String(last.content).slice(0, 60)} | system starts: ${sys.slice(0, 24)}`;
+        const reply = `<think>secret plan step one</think>Phone engine (${alias}, ctx ${ctx}) says: ${String(last.content).slice(0, 60)} | system starts: ${sys.slice(0, 24)}`;
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         const parts = reply.match(/.{1,8}/gs); let i = 0;
         const t = setInterval(() => { if (i < parts.length) res.write('data: ' + JSON.stringify({ choices: [{ delta: { content: parts[i++] } }] }) + '\n\n'); else { res.write('data: [DONE]\n\n'); res.end(); clearInterval(t); } }, 10);

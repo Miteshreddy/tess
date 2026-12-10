@@ -24,16 +24,10 @@ Port `8000` by default (`PORT=…` to change). Needs Node.js 18+ (22 recommended
   Command line: `node tools/users.js list|add|passwd|disable|remove` (stop the server first).
 * **AI assistant**: any member adds provider API keys (Settings → AI providers) (OpenAI, Anthropic, Groq, OpenRouter, Gemini, Mistral, Together, Cerebras, xAI, NVIDIA, any OpenAI-compatible URL, Ollama, llama.cpp). Models are discovered automatically and refreshed on every page load and every few minutes. Keys never reach browsers.
   Env seeding for headless installs: `GROQ_API_KEYS`, `OPENROUTER_API_KEYS`, `OPENAI_API_KEYS`, `GEMINI_API_KEYS`, `ANTHROPIC_API_KEYS`.
-* **Offline models** (pick the *OFFLINE* ones in the AI assistant; they run inside the browser, no network after the one-time download):
-  * *Titan Coder* (Gemma 3 1B, ~870 MB) – answers coding questions; works on any phone or PC.
-  * *Titan Coder Pro* (Phi-3.5 mini 3.8B, ~2.3 GB) – the bigger, stronger coding model. **Needs a GPU browser** (Chrome/Edge with WebGPU + FP16 on a recent PC or phone, opened as `http://localhost` or https) and ~6 GB free RAM.
-  * *Titan Nano* (ships inside the project) and *Titan Mini* – quick general chat.
-  * Install with the **Install** button on the AI start screen or the model picker (any member), or `node tools/get-model.js coder|coderpro|mini`.
-  * **Speed:** with a GPU the models run on WebGPU (many times faster, labelled `OFFLINE · GPU`); without one they use the CPU (WebAssembly) build, which is slow for the 1B+ models (roughly 1–10 tokens/s depending on the machine). If the GPU path fails the app falls back to the CPU build by itself. WebGPU is switched off by browsers on plain `http://192.168.x.x` addresses – use `http://localhost` on the host machine.
-  * **Host engines (fast, shared by every device on the network):** the models do not have to run inside each visitor's browser. The computer (or phone) that hosts the site can run them with its own CPU/GPU and everyone just chats with it:
-    * *Fast mode* (Windows / Linux / macOS host): AI assistant → **Fast mode → Turn on** (admin) installs a native ONNX runtime (~240 MB) so the same downloaded models run natively – about 15× faster than the in-browser CPU build in my tests (Windows tries the GPU through DirectML first and falls back to the CPU). Also unlocks *Titan Host Coder* (Phi-4 mini 3.8B).
-    * *llama.cpp* (any host incl. Android/Termux): if `llama-server` is installed (Termux: `pkg install llama-cpp`, Windows: `winget install ggml.llamacpp`, macOS: `brew install llama.cpp`) the install box offers **Titan Phone Coder** (Phi-4 mini, 2.3 GB) and **Titan Max Coder** (Gemma 3 12B, 7 GB). The site starts and stops llama.cpp by itself and picks them as the default model.
-  * **Fastest of all:** admins can add a free cloud API key (Groq, OpenRouter, Gemini …) under Admin → AI providers, or run Ollama / llama.cpp on the PC – the site detects them automatically and lists their models.
+* **AI models** (only two kinds, both picked automatically):
+  * **API key (fastest, best for hard LeetCode):** Settings → AI providers → paste any key (Groq, OpenAI, Gemini, Anthropic, OpenRouter, xAI, Cerebras, NVIDIA, Mistral, Together). The provider is detected from the key. With Groq the chatbot uses *GPT OSS 120B*; on rate limits it waits and retries, then falls back to *GPT OSS 20B*.
+  * **On the device, offline:** *Titan Reasoner* (Microsoft Phi-4 reasoning plus 14B, Q3_K_M, 7.4 GB) via llama.cpp. One **Install** tap installs llama.cpp (Termux), downloads the model, starts it and selects it; it restarts with the site. It thinks step by step (the thinking is hidden; the page shows *Thinking…*), so hard problems take minutes. Needs ~9 GB free RAM. `LOCAL_MODELS=0` turns it off.
+  * Every answer is in English and follows a LeetCode format: idea, one complete solution in a code block (Python unless you name a language), complexity.
 * Uploaded files: the Chrome extension package (`.crx` + unpacked zip, from `seed/`) is pre-loaded in **Files**.
 
 ## Security notes (honest version)

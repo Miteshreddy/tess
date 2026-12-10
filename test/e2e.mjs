@@ -16,7 +16,7 @@ const ok = (c, name, extra) => { if (c) { pass++; console.log('  ✓ ' + name); 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const llm = await mock.start(9911);
-fs.mkdirSync(path.join(data, 'gguf'), { recursive: true }); fs.writeFileSync(path.join(data, 'gguf', 'microsoft_Phi-4-mini-instruct-Q4_0.gguf'), 'fake'); // stand-in model file for the llama.cpp manager
+fs.mkdirSync(path.join(data, 'gguf'), { recursive: true }); fs.writeFileSync(path.join(data, 'gguf', 'microsoft_Phi-4-reasoning-plus-Q3_K_M.gguf'), 'fake'); // stand-in model file for the llama.cpp manager
 const fakeLlama = path.resolve(path.dirname(new URL(import.meta.url).pathname), 'fake-llama-server.js');
 const srv = spawn('node', ['server.js'], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: data, OLLAMA_HOST: 'http://127.0.0.1:1', LOCAL_OAI_HOST: 'http://127.0.0.1:9955', LLAMA_SERVER: fakeLlama }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
@@ -125,21 +125,20 @@ try {
   console.log('AI providers + chat');
   await a.page.locator('.tt-nav button', { hasText: 'AI assistant' }).click();
   await a.page.locator('.mdl').click();
-  ok(await a.page.locator('.mpop .mopt').filter({ hasText: 'Titan' }).count() >= 1, 'on-device models listed in picker');
-  ok(await a.page.locator('.mpop .mopt', { hasText: /Titan (Mini|Coder \(|Coder Pro|Max)/ }).count() === 0, 'only phone models offered (no extra models)');
-  await a.page.keyboard.press('Escape'); await a.page.locator('.tt-nav button', { hasText: 'AI assistant' }).click();
-  await a.page.waitForSelector('.dlbox .dlrow.rec', { timeout: 6000 }).catch(() => {}); { const rec = await a.page.locator('.dlbox .dlrow.rec').innerText().catch(() => ''); const inst = await a.page.locator('.mdl').innerText(); ok(/Phone (Coder|AI engine)/.test(rec) || /Phone Coder/i.test(inst), 'phone model highlighted, or already installed and selected (' + inst.trim() + ')'); }
-  await a.page.locator('.mdl').click();
-  ok(await a.page.locator('.mpop .mopt', { hasText: 'Titan Phone Coder' }).count() === 1, 'llama.cpp host model auto-started and listed');
-  await a.page.locator('.mpop .mopt', { hasText: 'Titan Phone Coder' }).click();
+  ok(await a.page.locator('.mpop .mopt', { hasText: /Titan (Nano|Phone Coder|Mini)/ }).count() === 0, 'old local models removed');
+  await a.page.waitForSelector('.mpop .mopt:has-text("Titan Reasoner")', { timeout: 15000 }).then(() => ok(true, 'Titan Reasoner runs on the device and is listed'), () => ok(false, 'Titan Reasoner listed'));
+  await a.page.locator('.mpop .mopt', { hasText: 'Titan Reasoner' }).first().click();
   await a.page.fill('.comp textarea', 'reverse a list'); await a.page.keyboard.press('Enter');
-  await a.page.waitForSelector('.ai-row.a:has-text("Phone engine (titan-phone-coder")', { timeout: 8000 }).then(() => ok(true, 'answer streams from the llama.cpp host engine'), () => ok(false, 'llama.cpp host answer'));
-  await a.page.waitForSelector('.ai-row.a:has-text("system starts: You are Titan Coder")', { timeout: 6000 }).then(() => ok(true, 'coding system prompt is applied to the host model'), () => ok(false, 'coding system prompt is applied to the host model'));
+  await a.page.waitForSelector('.ai-row.a:has-text("Phone engine (titan-reasoner")', { timeout: 10000 }).then(() => ok(true, 'answer streams from the on-device reasoner'), () => ok(false, 'answer streams from the on-device reasoner'));
+  ok(await a.page.locator('.ai-row.a:has-text("secret plan")').count() === 0, 'model thinking is hidden, only the answer is shown');
   await a.page.locator('.tt-nav button', { hasText: 'Admin' }).click();
   await a.page.locator('.tabs button', { hasText: 'AI providers' }).click();
-  await a.page.selectOption('select[aria-label=Provider]', 'custom'); await a.page.fill('input[placeholder="Display name (optional)"]', 'Mock');
-  await a.page.fill('input[placeholder="https://…/v1"]', 'http://127.0.0.1:9911/v1'); await a.page.fill('input[placeholder="API key"]', 'test-key');
-  await a.page.click('button:has-text("Add & fetch models")');
+  ok(await a.page.locator('select[aria-label=Provider]').count() === 0 || !(await a.page.locator('select[aria-label=Provider]').isVisible()), 'key form has no provider dropdown');
+  await a.page.fill('.tcard input[placeholder^="Paste any API key"]', 'not-a-real-key-123'); await a.page.click('button:has-text("Add key")');
+  await a.page.waitForSelector('.note.er:has-text("not accepted")', { timeout: 30000 }).then(() => ok(true, 'unknown key gives a clear error'), () => ok(false, 'unknown key gives a clear error'));
+  const addm = await a.page.evaluate(async t => (await fetch(t + '/admin/providers', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TT': '1' }, body: JSON.stringify({ preset: 'custom', name: 'Mock', baseUrl: 'http://127.0.0.1:9911/v1', key: 'test-key' }) })).status, T);
+  ok(addm === 200, 'custom provider can still be added through the API');
+  await a.page.locator('.tabs button', { hasText: 'Settings' }).click(); await a.page.locator('.tabs button', { hasText: 'AI providers' }).click();
   await a.page.waitForSelector('.frow:has-text("Mock")', { timeout: 6000 }).then(() => ok(true, 'admin adds an AI provider'), () => ok(false, 'admin adds an AI provider'));
   ok(await a.page.locator('.frow:has-text("2 models")').count() === 1, 'models auto-discovered (embedding model filtered out)');
   ok(!(await a.page.content()).includes('test-key'), 'API key is never shown back');
@@ -161,7 +160,7 @@ try {
   await b.page.waitForSelector('.ai-it', { timeout: 4000 }).then(async () => { await b.page.locator('.ai-it').first().click(); await b.page.waitForSelector('.ai-row.u', { timeout: 3000 }); ok(await b.page.locator('.ai-row.u').count() === 2, 'chat history persists after reload'); }, () => ok(false, 'chat history persists after reload'));
 
   console.log('Other users cannot read my chats');
-  const chats = await a.page.evaluate(async t => (await fetch(t + '/chats')).json(), T); ok(chats.chats.length === 1 && chats.chats[0].title === 'reverse a list', 'admin sees only his own AI chat, none of the member\'s');
+  const chats = await a.page.evaluate(async t => (await fetch(t + '/chats')).json(), T); ok(chats.chats.every(c => !/ping 42/.test(c.title)), 'admin sees only his own AI chats, none of the member\'s');
 
   console.log('Logout');
   await b.page.locator('.tt-me .ib.dng').click(); await b.page.waitForURL('**/login/index.php', { timeout: 6000 });

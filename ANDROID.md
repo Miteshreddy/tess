@@ -52,7 +52,7 @@ Two ways, both use the phone's own hardware and both work with no internet after
 
 | Model | Size | Good for |
 |---|---|---|
-| **Titan Phone Coder** (Phi-4 mini 3.8B) | 2.3 GB | Strong at code, fast (roughly 10–20 tokens/s on a Snapdragon 8 Gen 3). **Start with this.** |
+| **Titan Reasoner** (Phi-4 reasoning plus 14B) | 7.4 GB | Smartest model that fits a 12 GB phone. Thinks step by step, so hard problems take a few minutes. Close other apps first. |
 
 Tap **Install** (anyone) – it downloads once and resumes if your connection drops, then starts by itself
 (label *HOST · FAST*). One tap installs the engine if needed, downloads the model, starts it and selects it.

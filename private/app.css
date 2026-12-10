@@ -198,3 +198,6 @@ body.tt-on .help-fab{display:none}
 .dlrow.rec{border:2px solid #2d73b8;background:#eef5fc;border-radius:10px;padding:10px 12px;margin:6px 0;box-shadow:0 0 0 4px rgba(45,115,184,.12)}
 .recb{display:inline-block;margin-left:8px;background:#e8590c;color:#fff;font-size:10.5px;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:999px;vertical-align:middle}
 .dlt .recn{display:block;color:#1c5d99;font-weight:600;margin-top:2px}
+
+/* show code exactly as typed: no <= -> \2264 style font ligatures */
+.tt pre,.tt code,pre,code{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
