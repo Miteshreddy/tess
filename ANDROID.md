@@ -36,24 +36,31 @@ Leave Termux running (it keeps the phone awake with a wake-lock), then open **Ch
 
 Stop with `Ctrl+C`. Start again any time with the same command – **no internet needed after the one-time setup**.
 
-## 4. Offline AI model (works with no network)
-The small model **Titan Nano (SmolLM2 135M)** is already inside the project. The first time the server starts it unpacks
-itself automatically – nothing to download. In **Today's Titans → AI assistant** pick the model tagged **OFFLINE**; it runs
-inside Chrome with WebAssembly, so airplane mode is fine. (The first answer takes a few seconds while the model loads.)
+## 4. AI that runs on the phone itself (best model for a modern phone)
+Two ways, both use the phone's own hardware and both work with no internet after the one-time download:
 
-**Coding questions:** in the AI assistant use the **Install** button for **Titan Coder (Gemma 3 1B, 870 MB)**. It downloads once
-(needs internet and ~3 GB free RAM) and then answers coding questions offline. Or from Termux: `node tools/get-model.js coder`.
-Open the site as `http://localhost:8000` in Chrome: if your phone supports WebGPU the model then runs on the GPU (label `OFFLINE · GPU`, much faster).
-The bigger **Titan Coder Pro (3.8B, 2.3 GB)** needs a recent high-end phone with WebGPU and ~6 GB free RAM.
+### A. Phone AI engine (recommended) – llama.cpp on the phone's processor
+`termux-install.sh` already installed `llama-cpp`. In Today's Titans → **AI assistant** you will see an **Install AI models** box:
 
-Want better general answers? Download the bigger chat model once (needs internet, ~390 MB, needs ~1.5 GB free RAM):
-```bash
-node tools/get-model.js mini     # SmolLM2 360M
-```
-Or sign in to Today's Titans as admin → **Admin → On-device models → Download**.
+| Model | Size | Good for |
+|---|---|---|
+| **Titan Phone Coder** (Phi-4 mini 3.8B) | 2.3 GB | Strong at code, fast (roughly 10–20 tokens/s on a Snapdragon 8 Gen 3). **Start with this.** |
+| **Titan Max Coder** (Gemma 3 12B) | 7 GB | Best answers for hard problems, slower (~3–5 tokens/s). Needs ~9 GB free RAM – close other apps first. |
 
-*Bigger local models (optional):* if you install `llama.cpp` or Ollama in Termux and run its server, the site auto-detects it
-(`OLLAMA_HOST` / `LOCAL_OAI_HOST` environment variables change the address) and lists its models in the chatbot.
+Tap **Install** (admin only) – it downloads once and resumes if your connection drops, then starts by itself
+(label *HOST · FAST*). If the box shows **Phone AI engine → Turn on**, tap it once; it installs llama.cpp for you.
+Because the model runs on the phone, **every device on the same Wi-Fi that opens the site gets these answers too**.
+
+**Important on Android 12+ (OnePlus 13R runs Android 15):** the system can kill Termux's background programs.
+Turn on *Settings → About device → tap Build number 7× → Developer options → **Disable child process restrictions***
+(on some versions: *Disable phantom process killing*). Also set battery for Termux to *Unrestricted*.
+
+### B. Browser model on the phone's GPU
+Open the site as `http://localhost:8000` in Chrome. Models marked **OFFLINE · GPU** (e.g. *Titan Coder*, *Titan Coder Pro*) then run on the
+phone's GPU through WebGPU. This does not work on a plain `http://192.168.x.x` address (browsers turn WebGPU off there).
+
+*Other engines:* if you run Ollama or another llama.cpp server yourself, the site auto-detects it
+(`OLLAMA_HOST` / `LOCAL_OAI_HOST` change the address) and lists its models as *HOST · FAST* too.
 
 ## Tips & troubleshooting
 | Problem | Fix |

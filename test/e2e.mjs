@@ -16,7 +16,9 @@ const ok = (c, name, extra) => { if (c) { pass++; console.log('  ✓ ' + name); 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const llm = await mock.start(9911);
-const srv = spawn('node', ['server.js'], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: data, GATE_PHRASE: GATE, OLLAMA_HOST: 'http://127.0.0.1:1', LOCAL_OAI_HOST: 'http://127.0.0.1:1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+fs.mkdirSync(path.join(data, 'gguf'), { recursive: true }); fs.writeFileSync(path.join(data, 'gguf', 'microsoft_Phi-4-mini-instruct-Q4_0.gguf'), 'fake'); // stand-in model file for the llama.cpp manager
+const fakeLlama = path.resolve(path.dirname(new URL(import.meta.url).pathname), 'fake-llama-server.js');
+const srv = spawn('node', ['server.js'], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: data, GATE_PHRASE: GATE, OLLAMA_HOST: 'http://127.0.0.1:1', LOCAL_OAI_HOST: 'http://127.0.0.1:9955', LLAMA_SERVER: fakeLlama }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
 for (let i = 0; i < 60; i++) { try { if ((await fetch(ORIGIN + B + '/login/index.php')).ok) break; } catch (e) {} await sleep(250); }
 
@@ -86,7 +88,7 @@ try {
   await b.page.locator('.tt-nav button', { hasText: 'Global chat' }).click();
   await a.page.fill('.comp textarea', 'hello from admin'); await a.page.keyboard.press('Enter');
   await b.page.waitForSelector('.msgs .bub:has-text("hello from admin")', { timeout: 4000 }).then(() => ok(true, 'global message arrives live in other browser'), () => ok(false, 'global message arrives live'));
-  ok(await a.page.locator('.msgs .bub:has-text("hello from admin")').count() === 1, 'sender sees exactly one copy');
+  { const n1 = await a.page.locator('.msgs .bub:has-text("hello from admin")').count(); ok(n1 === 1, 'sender sees exactly one copy (saw ' + n1 + ')'); }
   await b.page.fill('.comp textarea', 'hi admin'); await b.page.keyboard.press('Enter');
   await a.page.waitForSelector('.msgs .bub:has-text("hi admin")', { timeout: 4000 }).then(() => ok(true, 'reply arrives live'), () => ok(false, 'reply arrives live'));
 
@@ -130,6 +132,12 @@ try {
   ok(await a.page.locator('.mpop .mopt', { hasText: 'Titan Coder (Gemma' }).count() === 1 && await a.page.locator('.mpop .mopt', { hasText: 'Titan Coder Pro' }).count() === 1, 'both coding models offered in picker');
   await a.page.keyboard.press('Escape'); await a.page.locator('.tt-nav button', { hasText: 'AI assistant' }).click();
   ok(await a.page.locator('.dlbox .btn', { hasText: 'Install' }).count() >= 1, 'install button for offline models on the AI start screen');
+  await a.page.locator('.mdl').click();
+  ok(await a.page.locator('.mpop .mopt', { hasText: 'Titan Phone Coder' }).count() === 1, 'llama.cpp host model auto-started and listed');
+  await a.page.locator('.mpop .mopt', { hasText: 'Titan Phone Coder' }).click();
+  await a.page.fill('.comp textarea', 'reverse a list'); await a.page.keyboard.press('Enter');
+  await a.page.waitForSelector('.ai-row.a:has-text("Phone engine (titan-phone-coder")', { timeout: 8000 }).then(() => ok(true, 'answer streams from the llama.cpp host engine'), () => ok(false, 'llama.cpp host answer'));
+  await a.page.waitForSelector('.ai-row.a:has-text("system starts: You are Titan Coder")', { timeout: 6000 }).then(() => ok(true, 'coding system prompt is applied to the host model'), () => ok(false, 'coding system prompt is applied to the host model'));
   await a.page.locator('.tt-nav button', { hasText: 'Admin' }).click();
   await a.page.locator('.tabs button', { hasText: 'AI providers' }).click();
   await a.page.selectOption('select[aria-label=Provider]', 'custom'); await a.page.fill('input[placeholder="Display name (optional)"]', 'Mock');
@@ -156,7 +164,7 @@ try {
   await b.page.waitForSelector('.ai-it', { timeout: 4000 }).then(async () => { await b.page.locator('.ai-it').first().click(); await b.page.waitForSelector('.ai-row.u', { timeout: 3000 }); ok(await b.page.locator('.ai-row.u').count() === 2, 'chat history persists after reload'); }, () => ok(false, 'chat history persists after reload'));
 
   console.log('Other users cannot read my chats');
-  const chats = await a.page.evaluate(async t => (await fetch(t + '/chats')).json(), T); ok(chats.chats.length === 0, 'admin sees none of the member\'s AI chats');
+  const chats = await a.page.evaluate(async t => (await fetch(t + '/chats')).json(), T); ok(chats.chats.length === 1 && chats.chats[0].title === 'reverse a list', 'admin sees only his own AI chat, none of the member\'s');
 
   console.log('Logout');
   await b.page.locator('.tt-me .ib.dng').click(); await b.page.waitForLoadState();

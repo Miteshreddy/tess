@@ -149,6 +149,7 @@ const server = app.listen(cfg.PORT, '0.0.0.0', () => {
   } else console.log('   (No network connection found - other devices cannot reach this yet.)');
   console.log('');
   providers.autodetectLocal().then(() => providers.refreshAll(true)).catch(() => {});
+  require('./lib/llama').autostart(titans.llamaReady).catch(() => {}); // starts llama.cpp with the best downloaded GGUF model, if any
 });
 server.on('error', err => {
   console.error(err.code === 'EADDRINUSE' ? `Port ${cfg.PORT} is already in use. Stop the other process or set PORT=...` : 'Server failed: ' + err.message);

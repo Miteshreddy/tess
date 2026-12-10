@@ -438,7 +438,7 @@
       var el = msgEl(tmp, prev); list.appendChild(el); if (stick) toBottom(list);
       try {
         var m = await api(base, { method: 'POST', body: { text: text, files: files.map(function (f) { return f.id; }) } });
-        if (seen[m.id]) el.remove(); else { seen[m.id] = 1; msgs.push(m); var n = msgEl(m, prev); el.replaceWith(n); }
+        if (seen[m.id]) el.remove(); else { seen[m.id] = 1; msgs.push(m); var n = msgEl(m, prev); if (el.isConnected) el.replaceWith(n); else list.appendChild(n); }
       } catch (e) { el.remove(); toast(e.message, true); comp.setText(text); }
     }
     function del(m) {
@@ -470,19 +470,25 @@
   async function loadModels(force) {
     try {
       var r = await api('/models' + (force ? '?refresh=1' : ''));
-      S.models = r.models; S.offline = r.offline || []; S.modelsAt = Date.now(); S.hasProviders = r.hasProviders;
+      S.models = r.models; S.offline = r.offline || []; S.host = r.host || []; S.engine = r.engine || {}; S.llama = r.llama || {}; S.modelsAt = Date.now(); S.hasProviders = r.hasProviders;
       if (S.view.k === 'ai' && S.view.onModels) S.view.onModels();
     } catch (e) {}
   }
   function allModels() {
-    var out = S.models.map(function (m) { return m; });
-    S.offline.forEach(function (t) { var pl = devPlan(t); out.push({ id: 'local::' + t.key, key: t.key, name: t.label, provider: 'On this device (no internet)', device: true, installed: pl.installed, unsupported: pl.unsupported, dtype: pl.dtype, gpu: pl.device === 'webgpu', free: true, code: t.kind === 'code', sizeMB: pl.sizeMB, note: t.note }); });
+    var out = (S.host || []).map(function (t) { return { id: 'host::' + t.key, key: t.key, name: t.label, provider: 'On the host PC – fast, shared by every device', hostm: true, installed: true, free: true, code: t.kind === 'code', note: t.note }; });
+    S.models.forEach(function (m) {
+      if (m.local) { var lt = ((S.llama || {}).tiers || []).filter(function (t) { return t.alias === m.name || t.alias === m.model; })[0]; out.push(Object.assign({}, m, { name: lt ? lt.label : m.name, provider: 'On the host PC – fast, shared by every device', hostm: true, code: !!lt })); }
+      else out.push(m);
+    });
+    S.offline.forEach(function (t) { if (t.hostOnly) return; var pl = devPlan(t); out.push({ id: 'local::' + t.key, key: t.key, name: t.label, provider: 'On this device (no internet)', device: true, installed: pl.installed, unsupported: pl.unsupported, dtype: pl.dtype, gpu: pl.device === 'webgpu', free: true, code: t.kind === 'code', sizeMB: pl.sizeMB, note: t.note }); });
     return out;
   }
   function modelById(id) { return allModels().filter(function (m) { return m.id === id; })[0]; }
   function pickDefaultModel() {
     var saved = ''; try { saved = localStorage.getItem('tt.model') || ''; } catch (e) {}
     var m = modelById(saved); if (m && !(m.device && !m.installed)) return saved;
+    var lm = allModels().filter(function (x) { return x.hostm && x.id.indexOf('host::') !== 0; }).sort(function (a, b) { return (b.name.indexOf('Max') >= 0 ? 0 : 1) - (a.name.indexOf('Max') >= 0 ? 0 : 1); })[0]; if (lm) return lm.id;
+    var hm = (S.host || []).slice().sort(function (a, b) { return (b.kind === 'code' ? 1 : 0) - (a.kind === 'code' ? 1 : 0) || (b.hostOnly ? 1 : 0) - (a.hostOnly ? 1 : 0); })[0]; if (hm) return 'host::' + hm.key;
     var c = S.models.filter(function (x) { return !x.local; })[0] || S.models[0]; if (c) return c.id;
     var d = allModels().filter(function (x) { return x.device && x.installed; })[0]; return d ? d.id : '';
   }
@@ -542,10 +548,10 @@
         ml.innerHTML = ''; var f = q.value.trim().toLowerCase(), last = '', n = 0;
         allModels().filter(function (m) { return !f || (m.name + ' ' + m.provider).toLowerCase().indexOf(f) >= 0; }).forEach(function (m) {
           if (m.provider !== last) { ml.appendChild(h('div', { class: 'grp', text: m.provider })); last = m.provider; }
-          var dis = m.device && !m.installed, pc = dl[m.key];
+          var dis = m.device && !m.installed, pc = dl[m.key + ':' + m.dtype];
           ml.appendChild(h('button', { class: 'mopt' + (m.id === model ? ' on' : ''), title: m.note || '', onclick: function () { if (m.unsupported) return fetchDevice(m); if (dis) { if (pc === undefined) fetchDevice(m); return; } setModel(m.id); pop.remove(); } },
             h('span', { text: m.name }), m.code ? h('span', { class: 'tag code', text: 'CODE' }) : null, m.free ? h('span', { class: 'tag free', text: 'FREE' }) : null, m.vision ? h('span', { class: 'tag', text: 'VISION' }) : null,
-            m.device ? h('span', { class: 'tag dev', text: m.unsupported ? 'NEEDS GPU BROWSER' : dis ? (pc !== undefined ? 'DOWNLOADING ' + pc + '%' : 'GET · ' + m.sizeMB + ' MB') : (m.gpu ? 'OFFLINE · GPU' : 'OFFLINE') }) : null)); n++;
+            m.hostm ? h('span', { class: 'tag host', text: 'HOST · FAST' }) : null, m.device ? h('span', { class: 'tag dev', text: m.unsupported ? 'NEEDS GPU BROWSER' : dis ? (pc !== undefined ? 'DOWNLOADING ' + pc + '%' : 'GET · ' + m.sizeMB + ' MB') : (m.gpu ? 'OFFLINE · GPU' : 'OFFLINE') }) : null)); n++;
         });
         if (!n) ml.appendChild(h('div', { class: 'sys', style: 'margin:16px', text: S.models.length ? 'No match.' : 'No AI providers are connected yet. ' + (S.me.role === 'admin' ? 'Add one in Admin → AI providers.' : 'Ask the admin to add one.') }));
       }
@@ -559,14 +565,14 @@
       var ok = await confirmBox('Download ' + m.name + '?', 'About ' + m.sizeMB + ' MB, one time (needs internet now). After that it runs fully offline on this device.', 'Download');
       if (!ok) return;
       try { await api('/offline/' + m.key + '/download', { method: 'POST', body: { dtype: m.dtype } }); } catch (e) { return toast(e.message, true); }
-      dl[m.key] = 0; repaintAll(); toast('Downloading ' + m.name + '…');
+      dl[m.key + ':' + m.dtype] = 0; repaintAll(); toast('Downloading ' + m.name + '…');
       (function poll() {
         api('/offline').then(function (r) {
           var t0 = r.offline.filter(function (k) { return k.key === m.key; })[0]; if (!t0) return;
           S.offline = r.offline; var t = { installed: t0.dtypes[m.dtype].installed, job: t0.dtypes[m.dtype].job };
-          if (t.installed) { delete dl[m.key]; toast(m.name + ' is ready – works offline now.'); loadModels(); setModel(m.id); repaintAll(); return; }
-          if (t.job.state === 'error') { delete dl[m.key]; repaintAll(); return toast('Download failed: ' + t.job.error, true); }
-          dl[m.key] = t.job.total ? Math.min(99, Math.round(t.job.done / t.job.total * 100)) : 0; repaintAll(); setTimeout(poll, 1200);
+          if (t.installed) { delete dl[m.key + ':' + m.dtype]; toast(m.name + ' is ready.'); loadModels().then(function () { setModel(m.id); repaintAll(); }); return; }
+          if (t.job.state === 'error') { delete dl[m.key + ':' + m.dtype]; repaintAll(); return toast('Download failed: ' + t.job.error, true); }
+          dl[m.key + ':' + m.dtype] = t.job.total ? Math.min(99, Math.round(t.job.done / t.job.total * 100)) : 0; repaintAll(); setTimeout(poll, 1200);
         }).catch(function () { setTimeout(poll, 3000); });
       })();
     }
@@ -613,18 +619,84 @@
         mn ? h('span', { class: 'note', style: 'align-self:center;margin-left:6px', text: mn + (m.stopped ? ' · stopped' : '') }) : null);
       return h('div', { class: 'ai-row a' }, h('div', { class: 'ai-in' }, avatar('', 'AI'), h('div', { class: 'col' }, body, acts)));
     }
+    var engBusy = false, llBusy = false, llPoll = false;
+    function pollLlama() {
+      if (llPoll) return; llPoll = true;
+      (function tick() {
+        api('/llama').then(function (r) {
+          var was = S.llama || {}; S.llama = r.llama; var l = r.llama;
+          var busy = (l.binJob && l.binJob.state === 'running') || l.starting || (l.tiers || []).some(function (t) { return t.job && t.job.state === 'running'; });
+          if (l.running && !was.running) loadModels(true).then(function () { var d = pickDefaultModel(); if (d) { var mm = modelById(d); if (mm && mm.hostm) setModel(d); } toast('The phone AI is ready.'); });
+          if (l.binJob && l.binJob.state === 'error') { llBusy = false; toast(l.binJob.error, true); }
+          if (l.found) llBusy = false;
+          if (dlPaint) dlPaint();
+          if (busy) setTimeout(tick, 1500); else llPoll = false;
+        }).catch(function () { setTimeout(tick, 3000); });
+      })();
+    }
+    async function enableLlama() { llBusy = true; if (dlPaint) dlPaint(); try { await api('/admin/llama/install-binary', { method: 'POST', body: {} }); } catch (e) { llBusy = false; if (dlPaint) dlPaint(); return toast(e.message, true); } toast('Installing llama.cpp…'); pollLlama(); }
+    async function llInstall(t) {
+      var ok = await confirmBox('Download ' + t.label + '?', 'About ' + (t.sizeMB / 1000).toFixed(1) + ' GB, one time (needs internet; if the connection drops press Install again to resume). Needs about ' + t.minRamGB + ' GB of free RAM to run.', 'Download');
+      if (!ok) return;
+      try { await api('/admin/llama/download', { method: 'POST', body: { key: t.key } }); } catch (e) { return toast(e.message, true); }
+      pollLlama();
+    }
+    async function enableEngine() {
+      if (engBusy) return; engBusy = true; if (dlPaint) dlPaint();
+      try { await api('/admin/host/install', { method: 'POST', body: {} }); } catch (e) { engBusy = false; if (dlPaint) dlPaint(); return toast(e.message, true); }
+      toast('Installing the fast engine on the host PC…');
+      (function poll() {
+        api('/host').then(function (r) {
+          S.engine = r.engine; S.host = r.host;
+          if (r.engine.installed) { engBusy = false; toast('Fast mode is on – models now run on the host PC.'); loadModels().then(function () { if (!modelById(model) || !/^host::/.test(model)) { var d = pickDefaultModel(); if (/^host::/.test(d)) setModel(d); } if (dlPaint) dlPaint(); }); return; }
+          if (r.engine.job.state === 'error') { engBusy = false; if (dlPaint) dlPaint(); return toast(r.engine.job.error, true); }
+          setTimeout(poll, 1500);
+        }).catch(function () { setTimeout(poll, 3000); });
+      })();
+    }
     function dlBox() {
       var box = h('div', { class: 'dlbox' });
       function paint() {
         box.innerHTML = '';
-        var todo = allModels().filter(function (m) { return m.device && !m.installed; }).sort(function (a, b) { return (a.unsupported ? 1 : 0) - (b.unsupported ? 1 : 0); });
-        if (!todo.length) return;
-        box.appendChild(h('div', { class: 'dlh', text: 'Install an offline model (works with no internet afterwards)' }));
+        var eng = S.engine || {}, rows = [];
+        if (eng.supported && !eng.installed) {
+          var admin = S.me.role === 'admin';
+          rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: 'Fast mode – run models on the host PC' }), h('small', { text: 'Uses the CPU/GPU of the computer that runs this site, so every phone and laptop on the network gets fast answers. One-time ~240 MB engine install.' })),
+            admin ? h('button', { class: 'btn sm', disabled: engBusy, text: engBusy ? 'Installing…' : 'Turn on', onclick: enableEngine }) : h('span', { class: 'note', text: 'Ask the admin' })));
+        }
+        if (eng.installed) { // models the host engine could serve but that are not on the host yet
+          S.offline.forEach(function (t) {
+            var q = t.dtypes && t.dtypes.q4; if (!q || q.installed) return;
+            var key = t.key + ':q4', pc = dl[key];
+            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: t.label }), h('small', { text: 'Runs on the host PC. ' + (t.note || '') })),
+              h('button', { class: 'btn sm', disabled: pc !== undefined, text: pc !== undefined ? 'Downloading ' + pc + '%' : 'Install · ' + q.sizeMB + ' MB', onclick: function () { fetchDevice({ key: t.key, name: t.label, dtype: 'q4', sizeMB: q.sizeMB, id: 'host::' + t.key }); } })));
+          });
+        }
+        var ll = S.llama || {};
+        if (ll.termux || ll.found) {
+          var admin2 = S.me.role === 'admin';
+          if (!ll.found) {
+            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: 'Phone AI engine (llama.cpp)' }), h('small', { text: 'Runs the best coding models on this phone\'s own processor and shares them with every device on the network. One-time install, needs internet.' })),
+              admin2 ? h('button', { class: 'btn sm', disabled: llBusy, text: llBusy ? (ll.binJob && ll.binJob.state === 'running' ? 'Installing…' : 'Working…') : 'Turn on', onclick: enableLlama }) : h('span', { class: 'note', text: 'Ask the admin' })));
+          } else {
+            (ll.tiers || []).forEach(function (t) {
+              var j = t.job || {}, pc2 = j.state === 'running' ? (j.total ? Math.min(99, Math.round(j.done / j.total * 100)) : 0) : undefined;
+              var btn = t.installed ? (ll.starting && ll.model === t.key ? h('span', { class: 'note', text: 'Loading into RAM…' }) : (ll.running && ll.model === t.key ? h('span', { class: 'pill ok', text: 'RUNNING' }) : (admin2 ? h('button', { class: 'btn sm', text: 'Start', onclick: function () { api('/admin/llama/start', { method: 'POST', body: { key: t.key } }).then(function () { pollLlama(); }).catch(function (e) { toast(e.message, true); }); } }) : null)))
+                : (admin2 ? h('button', { class: 'btn sm', disabled: pc2 !== undefined, text: pc2 !== undefined ? 'Downloading ' + pc2 + '%' : 'Install · ' + (t.sizeMB / 1000).toFixed(1) + ' GB', onclick: function () { llInstall(t); } }) : h('span', { class: 'note', text: 'Ask the admin' }));
+              rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: t.label }), h('small', { text: t.note + (j.state === 'error' ? ' – ' + j.error : '') })), btn));
+            });
+            if (ll.error) rows.push(h('div', { class: 'note er', text: ll.error }));
+          }
+        }
+        var todo = allModels().filter(function (m) { return m.device && !m.installed && !eng.installed; }).sort(function (a, b) { return (a.unsupported ? 1 : 0) - (b.unsupported ? 1 : 0); });
         todo.forEach(function (m) {
-          var pc = dl[m.key];
-          box.appendChild(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: m.name }), h('small', { text: m.note || '' })),
+          var pc = dl[m.key + ':' + m.dtype];
+          rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: m.name }), h('small', { text: (m.note || '') + ' (runs in this browser)' })),
             h('button', { class: 'btn sm', disabled: pc !== undefined, text: m.unsupported ? 'Needs GPU browser' : pc !== undefined ? 'Downloading ' + pc + '%' : 'Install · ' + m.sizeMB + ' MB', onclick: function () { fetchDevice(m); } })));
         });
+        if (!rows.length) return;
+        box.appendChild(h('div', { class: 'dlh', text: 'Install AI models (work with no internet afterwards)' }));
+        rows.forEach(function (r) { box.appendChild(r); });
       }
       paint(); dlPaint = function () { if (box.isConnected) paint(); };
       return box;
@@ -705,6 +777,7 @@
             var line = buf.slice(0, ix); buf = buf.slice(ix + 1); if (!line.trim()) continue;
             var ev; try { ev = JSON.parse(line); } catch (e) { continue; }
             if (ev.t === 'start') { if (ev.title && ev.title !== chat.title) { chat.title = ev.title; titleEl.textContent = ev.title; var li = S.chats.filter(function (c) { return c.id === chat.id; })[0]; if (li) { li.title = ev.title; paintList(); } } }
+            else if (ev.t === 'q') { status.textContent = 'Waiting for ' + (ev.n - 1) + ' other request' + (ev.n > 2 ? 's' : '') + ' on the host…'; }
             else if (ev.t === 'd') { status.textContent = ''; onTok(ev.v); }
             else if (ev.t === 'err') { fail(ev.error); done = true; }
             else if (ev.t === 'done') { finish(); done = true; }

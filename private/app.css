@@ -109,7 +109,7 @@ body.tt-on .help-fab{display:none}
 .mopt:hover{background:var(--p3)}.mopt.on{background:#e3eefa}
 .mopt span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{font-size:10.5px;border-radius:5px;padding:1px 6px;background:var(--p3);color:var(--mu);font-weight:700;letter-spacing:.3px}
-.tag.code{background:#e3eefa;color:#0f4c8a}.tag.free{background:#d1f0e0;color:#146c43}.tag.dev{background:#fdf0d0;color:#8a5a00}
+.tag.host{background:#d1f0e0;color:#146c43}.tag.code{background:#e3eefa;color:#0f4c8a}.tag.free{background:#d1f0e0;color:#146c43}.tag.dev{background:#fdf0d0;color:#8a5a00}
 .ai-msgs{flex:1;overflow:auto;padding:16px 0 8px}
 .ai-row{padding:6px 18px}
 .ai-in{max-width:820px;margin:0 auto;display:flex;gap:12px}

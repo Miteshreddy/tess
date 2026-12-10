@@ -3,6 +3,7 @@
 set -e
 pkg update -y
 pkg install -y nodejs
+pkg install -y llama-cpp || echo "(llama-cpp could not be installed now – you can turn it on later inside the site)"
 termux-setup-storage || true
 cd "$(dirname "$0")/.."
 [ -d node_modules/express ] || npm install --omit=dev --no-audit --no-fund   # components already ship inside the folder
