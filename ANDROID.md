@@ -53,10 +53,9 @@ Two ways, both use the phone's own hardware and both work with no internet after
 | Model | Size | Good for |
 |---|---|---|
 | **Titan Phone Coder** (Phi-4 mini 3.8B) | 2.3 GB | Strong at code, fast (roughly 10–20 tokens/s on a Snapdragon 8 Gen 3). **Start with this.** |
-| **Titan Max Coder** (Gemma 3 12B) | 7 GB | Best answers for hard problems, slower (~3–5 tokens/s). Needs ~10 GB free RAM – close every other app first; on a 12 GB phone it may be killed by Android, so use it only if Phone Coder is not good enough. |
 
-Tap **Install** (admin only) – it downloads once and resumes if your connection drops, then starts by itself
-(label *HOST · FAST*). If the box shows **Phone AI engine → Turn on**, tap it once; it installs llama.cpp for you.
+Tap **Install** (anyone) – it downloads once and resumes if your connection drops, then starts by itself
+(label *HOST · FAST*). One tap installs the engine if needed, downloads the model, starts it and selects it.
 Because the model runs on the phone, **every device on the same Wi-Fi that opens the site gets these answers too**.
 
 **Important on Android 12+ (OnePlus 13R runs Android 15):** the system can kill Termux's background programs.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Download an on-device model for offline chat:  node tools/get-model.js [nano|mini|coder|coderpro] [q4|q4f16]
+// Download an on-device model for offline chat:  node tools/get-model.js [nano]
 const offline = require('../lib/offline');
-const key = process.argv[2] || 'mini';
+const key = process.argv[2] || 'nano';
 const t = offline.TIERS[key];
 if (!t) { console.error('Choose one of: ' + Object.keys(offline.TIERS).join(', ')); process.exit(1); }
 const dtype = process.argv[3] || offline.defaultDtype(t);

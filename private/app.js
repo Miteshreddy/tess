@@ -625,7 +625,7 @@
         mn ? h('span', { class: 'note', style: 'align-self:center;margin-left:6px', text: mn + (m.stopped ? ' · stopped' : '') }) : null);
       return h('div', { class: 'ai-row a' }, h('div', { class: 'ai-in' }, avatar('', 'AI'), h('div', { class: 'col' }, body, acts)));
     }
-    var engBusy = false, llBusy = false, llPoll = false;
+    var engBusy = false, llBusy = false, llPoll = false, llWant = false; // llWant: user asked for the phone model, finish the whole chain
     function pollLlama() {
       if (llPoll) return; llPoll = true;
       (function tick() {
@@ -635,16 +635,21 @@
           if (l.running && !was.running) loadModels(true).then(function () { var d = pickDefaultModel(); if (d) { var mm = modelById(d); if (mm && mm.hostm) setModel(d); } toast('The phone AI is ready.'); });
           if (l.binJob && l.binJob.state === 'error') { llBusy = false; toast(l.binJob.error, true); }
           if (l.found) llBusy = false;
+          // one tap does everything: engine installed -> download the phone model -> start it -> select it
+          if (llWant && l.found) { var pt = (l.tiers || [])[0]; if (pt && !pt.installed && !(pt.job && pt.job.state === 'running') && !(pt.job && pt.job.state === 'error')) { api('/admin/llama/download', { method: 'POST', body: { key: pt.key } }).catch(function (e) { toast(e.message, true); }); busy = true; } }
+          if (llWant && (l.running || l.error || (l.tiers || []).some(function (t) { return t.job && t.job.state === 'error'; }))) llWant = false;
+          if (llWant) busy = true;
           if (dlPaint) dlPaint();
           if (busy) setTimeout(tick, 1500); else llPoll = false;
         }).catch(function () { setTimeout(tick, 3000); });
       })();
     }
-    async function enableLlama() { llBusy = true; if (dlPaint) dlPaint(); try { await api('/admin/llama/install-binary', { method: 'POST', body: {} }); } catch (e) { llBusy = false; if (dlPaint) dlPaint(); return toast(e.message, true); } toast('Installing llama.cpp…'); pollLlama(); }
+    async function enableLlama() { llBusy = true; llWant = true; if (dlPaint) dlPaint(); try { await api('/admin/llama/install-binary', { method: 'POST', body: {} }); } catch (e) { llBusy = false; if (dlPaint) dlPaint(); return toast(e.message, true); } toast('Installing llama.cpp…'); pollLlama(); }
     async function llInstall(t) {
       var ok = await confirmBox('Download ' + t.label + '?', 'About ' + (t.sizeMB / 1000).toFixed(1) + ' GB, one time (needs internet; if the connection drops press Install again to resume). Needs about ' + t.minRamGB + ' GB of free RAM to run.', 'Download');
       if (!ok) return;
-      try { await api('/admin/llama/download', { method: 'POST', body: { key: t.key } }); } catch (e) { return toast(e.message, true); }
+      llWant = true;
+      try { await api('/admin/llama/download', { method: 'POST', body: { key: t.key } }); } catch (e) { llWant = false; return toast(e.message, true); }
       pollLlama();
     }
     async function enableEngine() {
@@ -665,25 +670,12 @@
       function paint() {
         box.innerHTML = '';
         var eng = S.engine || {}, rows = [];
-        if (eng.supported && !eng.installed) {
-          var admin = true; // every member may install models
-          rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: 'Fast mode – run models on the host PC' }), h('small', { text: 'Uses the CPU/GPU of the computer that runs this site, so every phone and laptop on the network gets fast answers. One-time ~240 MB engine install.' })),
-            admin ? h('button', { class: 'btn sm', disabled: engBusy, text: engBusy ? 'Installing…' : 'Turn on', onclick: enableEngine }) : h('span', { class: 'note', text: 'Ask the admin' })));
-        }
-        if (eng.installed) { // models the host engine could serve but that are not on the host yet
-          S.offline.forEach(function (t) {
-            var q = t.dtypes && t.dtypes.q4; if (!q || q.installed) return;
-            var key = t.key + ':q4', pc = dl[key];
-            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: t.label }), h('small', { text: 'Runs on the host PC. ' + (t.note || '') })),
-              h('button', { class: 'btn sm', disabled: pc !== undefined, text: pc !== undefined ? 'Downloading ' + pc + '%' : 'Install · ' + q.sizeMB + ' MB', onclick: function () { fetchDevice({ key: t.key, name: t.label, dtype: 'q4', sizeMB: q.sizeMB, id: 'host::' + t.key }); } })));
-          });
-        }
         var ll = S.llama || {};
         if (ll.termux || ll.found) {
           var admin2 = true; // every member may install models
           if (!ll.found) {
-            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: 'Phone AI engine (llama.cpp)' }), h('small', { text: 'Runs the best coding models on this phone\'s own processor and shares them with every device on the network. One-time install, needs internet.' })),
-              admin2 ? h('button', { class: 'btn sm', disabled: llBusy, text: llBusy ? (ll.binJob && ll.binJob.state === 'running' ? 'Installing…' : 'Working…') : 'Turn on', onclick: enableLlama }) : h('span', { class: 'note', text: 'Ask the admin' })));
+            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: 'Titan Phone Coder (Phi-4 mini 3.8B)' }), h('small', { text: 'Runs on this phone\'s own processor, no internet needed after install. One tap installs the engine and the 2.4 GB model, starts it and selects it.' })),
+              admin2 ? h('button', { class: 'btn sm', disabled: llBusy, text: llBusy ? (ll.binJob && ll.binJob.state === 'running' ? 'Installing…' : 'Working…') : 'Install', onclick: enableLlama }) : h('span', { class: 'note', text: 'Ask the admin' })));
           } else {
             (ll.tiers || []).forEach(function (t) {
               var j = t.job || {}, pc2 = j.state === 'running' ? (j.total ? Math.min(99, Math.round(j.done / j.total * 100)) : 0) : undefined;
@@ -703,9 +695,7 @@
         if (!rows.length) return;
         // highlight the one model to download first: the phone/PC engine model if available, else the host model, else the browser coder
         var rec = rows.filter(function (r) { return /Phone Coder/.test(r.textContent) && r.querySelector('button'); })[0]
-          || rows.filter(function (r) { return /Phone AI engine/.test(r.textContent); })[0]
-          || rows.filter(function (r) { return /Fast mode/.test(r.textContent); })[0]
-          || rows.filter(function (r) { return /Titan Coder \(Gemma/.test(r.textContent); })[0];
+          || rows.filter(function (r) { return /Phone Coder/.test(r.textContent); })[0];
         if (rec) { rec.classList.add('rec'); var tb = rec.querySelector('.dlt b'); if (tb) tb.appendChild(h('span', { class: 'recb', text: 'DOWNLOAD THIS' })); rec.querySelector('.dlt').appendChild(h('small', { class: 'recn', text: 'Best for this device. Downloads once, stays on the device and is used automatically every time.' })); rows.splice(rows.indexOf(rec), 1); rows.unshift(rec); }
         box.appendChild(h('div', { class: 'dlh', text: 'Install AI models (work with no internet afterwards)' }));
         rows.forEach(function (r) { box.appendChild(r); });
