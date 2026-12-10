@@ -3,7 +3,7 @@
 // (Kept out of git because GitHub's secret scanner false-positives on the minified bundle.)
 const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', 'vendor');
-const FILES = [['transformers.web.min.js', 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.web.min.js', 400000]];
+const FILES = [['transformers.min.js', 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js', 500000]];
 async function main() {
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, url, min] of FILES) {
