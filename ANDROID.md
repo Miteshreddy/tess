@@ -3,6 +3,14 @@
 The whole site is plain Node.js, so it runs on a phone inside **Termux**. Afterwards you open it in Chrome at
 `http://localhost:8000`. The on-device model ships inside the project, so the chatbot works with **no internet at all**.
 
+## Fastest way (one paste, no storage permission)
+In Termux, paste this whole line once. It downloads, installs and starts everything, then prints the **IP address and port** to type on other devices:
+
+```bash
+pkg update -y && pkg install -y curl unzip && curl -L -o tess.zip https://github.com/Miteshreddy/tess/archive/refs/heads/main.zip && unzip -q -o tess.zip && cd tess-main && bash android/termux-install.sh && bash android/start-android.sh
+```
+Next time just run: `cd ~/tess-main && bash android/start-android.sh`
+
 ## 1. Install Termux
 Install **Termux from F-Droid** (<https://f-droid.org/packages/com.termux/>). The Play-Store copy is outdated and cannot install packages.
 

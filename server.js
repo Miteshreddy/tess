@@ -140,14 +140,22 @@ app.use((err, req, res, next) => { // eslint-disable-line
 
 // ── start ───────────────────────────────────────────────────────────────────
 const server = app.listen(cfg.PORT, '0.0.0.0', () => {
-  console.log(`\n  Portal is running on port ${cfg.PORT}`);
-  console.log(`   This device : http://localhost:${cfg.PORT}/`);
-  const lan = require('./lib/lan').addresses(cfg.PORT);
-  if (lan.length) {
-    console.log('   Other phones / laptops on the same Wi-Fi or LAN can open:');
-    lan.forEach(n => console.log(`      ${n.url}      (${n.name})`));
-  } else console.log('   (No network connection found - other devices cannot reach this yet.)');
-  console.log('');
+  const lanMod = require('./lib/lan');
+  const banner = list => {
+    const rows = ['TODAY\'S TITANS IS RUNNING', '', `On this device :  http://localhost:${cfg.PORT}`];
+    if (list.length) {
+      rows.push('', 'On ANY other phone / laptop on the same Wi-Fi, open:');
+      list.forEach(n => rows.push(`   http://${n.address}:${cfg.PORT}` + (list.length > 1 ? `   (${n.name})` : '')));
+      rows.push('', `IP address: ${list[0].address}     Port: ${cfg.PORT}`);
+    } else rows.push('', 'No Wi-Fi address found - connect to Wi-Fi, then restart.');
+    const w = Math.max(...rows.map(r => r.length)) + 4;
+    console.log('\n  +' + '-'.repeat(w) + '+');
+    rows.forEach(r => console.log('  |  ' + r.padEnd(w - 2) + '|'));
+    console.log('  +' + '-'.repeat(w) + '+\n');
+  };
+  const lan = lanMod.addresses(cfg.PORT);
+  if (lan.length) banner(lan);
+  else lanMod.probe(cfg.PORT, p => banner(p ? [p] : []));
   providers.autodetectLocal().then(() => providers.refreshAll(true)).catch(() => {});
   require('./lib/llama').autostart(titans.llamaReady).catch(() => {}); // starts llama.cpp with the best downloaded GGUF model, if any
 });
