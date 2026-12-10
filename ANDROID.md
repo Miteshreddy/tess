@@ -1,22 +1,31 @@
 # Run the site on an Android phone (no PC needed)
 
 The whole site is plain Node.js, so it runs on a phone inside **Termux**. Afterwards you open it in Chrome at
-`http://localhost:8000`. Once the on-device model is downloaded the chatbot works with **no internet at all**.
+`http://localhost:8000`. The on-device model ships inside the project, so the chatbot works with **no internet at all**.
 
 ## 1. Install Termux
 Install **Termux from F-Droid** (<https://f-droid.org/packages/com.termux/>). The Play-Store copy is outdated and cannot install packages.
 
-## 2. Get the project (one time, needs internet)
-Open Termux and paste:
+## 2. Get the project (one time)
+**Option A – ZIP (no git needed).** On the phone, open this link in Chrome and let it download:
+<https://github.com/Miteshreddy/tess/archive/refs/heads/claude/nice-brown-joit02.zip>
+(about 230 MB – the offline AI model is inside). Then in Termux:
 
+```bash
+termux-setup-storage                      # tap "Allow" – needed once
+pkg update -y && pkg install -y unzip
+cd ~ && unzip ~/storage/downloads/tess-claude-nice-brown-joit02.zip
+cd tess-claude-nice-brown-joit02
+bash android/termux-install.sh            # installs Node.js + the site's components (needs internet once)
+```
+If the zip file has another name, run `ls ~/storage/downloads` and use that name.
+
+**Option B – git.**
 ```bash
 pkg update -y && pkg install -y git
 git clone -b claude/nice-brown-joit02 https://github.com/Miteshreddy/tess.git
-cd tess
-bash android/termux-install.sh
+cd tess && bash android/termux-install.sh
 ```
-
-`termux-install.sh` installs Node.js and the project's components (everything is pure JavaScript – no compiling).
 
 ## 3. Start it
 ```bash
@@ -25,19 +34,18 @@ bash android/start-android.sh
 Leave Termux running (it keeps the phone awake with a wake-lock), then open **Chrome** and go to
 **http://localhost:8000**. Other devices on the same Wi-Fi can use the address printed in Termux (`http://192.168.x.x:8000`).
 
-Stop with `Ctrl+C`. Start again any time with the same command – no internet needed.
+Stop with `Ctrl+C`. Start again any time with the same command – **no internet needed after the one-time setup**.
 
 ## 4. Offline AI model (works with no network)
-Download a small model once (needs internet; the weights are ~180–390 MB):
+The small model **Titan Nano (SmolLM2 135M)** is already inside the project. The first time the server starts it unpacks
+itself automatically – nothing to download. In **Today's Titans → AI assistant** pick the model tagged **OFFLINE**; it runs
+inside Chrome with WebAssembly, so airplane mode is fine. (The first answer takes a few seconds while the model loads.)
 
+Want better answers? Download the bigger one once (needs internet, ~390 MB, needs ~1.5 GB free RAM):
 ```bash
-node tools/get-model.js nano     # SmolLM2 135M  – fastest, any phone
-node tools/get-model.js mini     # SmolLM2 360M  – better answers, ~1.5 GB free RAM
+node tools/get-model.js mini     # SmolLM2 360M
 ```
 Or sign in to Today's Titans as admin → **Admin → On-device models → Download**.
-
-Then in **AI assistant** choose the model tagged **OFFLINE**. It runs inside Chrome with WebAssembly, so airplane mode is fine.
-(The first answer takes a few seconds while the model loads into memory.)
 
 *Bigger local models (optional):* if you install `llama.cpp` or Ollama in Termux and run its server, the site auto-detects it
 (`OLLAMA_HOST` / `LOCAL_OAI_HOST` environment variables change the address) and lists its models in the chatbot.

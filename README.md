@@ -24,7 +24,7 @@ Port `8000` by default (`PORT=…` to change). Needs Node.js 18+ (22 recommended
   Command line: `node tools/users.js list|add|passwd|disable|remove` (stop the server first).
 * **AI assistant**: admin adds provider API keys (OpenAI, Anthropic, Groq, OpenRouter, Gemini, Mistral, Together, Cerebras, xAI, NVIDIA, any OpenAI-compatible URL, Ollama, llama.cpp). Models are discovered automatically and refreshed on every page load and every few minutes. Keys never reach browsers.
   Env seeding for headless installs: `GROQ_API_KEYS`, `OPENROUTER_API_KEYS`, `OPENAI_API_KEYS`, `GEMINI_API_KEYS`, `ANTHROPIC_API_KEYS`.
-* **Offline model**: `node tools/get-model.js nano|mini` (one-time download), then pick the *OFFLINE* model – runs in the browser with WebAssembly, no network.
+* **Offline model**: *Titan Nano* (SmolLM2 135M) ships inside the project (`bundled/`, unpacked automatically on first start) – pick the *OFFLINE* model and it runs in the browser with WebAssembly, no network. For the bigger one: `node tools/get-model.js mini`.
 * Uploaded files: the Chrome extension package (`.crx` + unpacked zip, from `seed/`) is pre-loaded in **Files**.
 
 ## Security notes (honest version)

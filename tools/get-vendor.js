@@ -5,6 +5,7 @@ const fs = require('fs'), path = require('path');
 const dir = path.join(__dirname, '..', 'vendor');
 const FILES = [['transformers.min.js', 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js', 500000]];
 async function main() {
+  try { require('../lib/bundled').restore(); } catch (e) {}
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, url, min] of FILES) {
     const dest = path.join(dir, name);

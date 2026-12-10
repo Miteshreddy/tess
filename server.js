@@ -11,6 +11,7 @@ const auth = require('./lib/auth');
 const portal = require('./lib/portal');
 const D = require('./lib/portal-data');
 const providers = require('./lib/providers');
+require('./lib/bundled').restore();
 const titans = require('./lib/titans-api');
 
 const app = express();
