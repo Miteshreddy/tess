@@ -275,10 +275,9 @@
         h('button', { class: 'ib', title: 'Hide (Esc Esc)', 'aria-label': 'Hide', onclick: function () { A.hide(); } }, ic('eyeoff')),
         h('button', { class: 'ib dng', title: 'Sign out', 'aria-label': 'Sign out', onclick: function () { kill(); A.lock(); } }, ic('lock'))),
       h('div', { class: 'tt-net', id: 'tt-net' }));
-    paintNet();
     main = h('div', { class: 'tt-main' });
     var wrap = h('div', { class: 'tt' }, side, main);
-    root.appendChild(wrap); S.wrap = wrap;
+    root.appendChild(wrap); S.wrap = wrap; paintNet();
     function fit() { if (dead) return; window.scrollTo(0, 0); var top = wrap.getBoundingClientRect().top; wrap.style.height = Math.max(380, window.innerHeight - Math.max(0, top)) + 'px'; }
     fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', function () { setTimeout(fit, 200); });
     if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (!dead) { var top = wrap.getBoundingClientRect().top; wrap.style.height = Math.max(380, window.visualViewport.height - Math.max(0, top)) + 'px'; } });
@@ -289,7 +288,6 @@
   function paintNet() {
     var n = S.net || {}, el = document.getElementById('tt-net');
     if (el) { el.textContent = n.url ? 'Other devices: ' + n.url : ''; el.title = 'Open this address on any phone or laptop on the same Wi-Fi'; }
-    var se = document.getElementById('tt-net-set'); if (se) se.textContent = n.url ? 'The site now shows: ' + n.url + (n.manual ? ' (set by you)' : ' (detected automatically)') : 'No Wi-Fi address found.';
   }
   function renderPeople() {
     if (!peopleEl) return;
@@ -992,18 +990,9 @@
           h('div', null, h('button', { class: 'btn', text: 'Save settings', onclick: async function () {
             try { var r = await api('/admin/settings', { method: 'PUT', body: { systemPrompt: sp.value, blocklist: bl.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean), maxUploadMB: +mx.value } }); S.maxMB = r.settings.maxUploadMB; msg.textContent = 'Saved.'; loadModels(true); } catch (e) { msg.textContent = e.message; }
           } }), ' ', msg))));
-      var ipIn = h('input', { placeholder: 'Automatic', 'aria-label': 'IPv4 address', style: 'width:200px', inputmode: 'decimal' }), ipMsg = h('div', { class: 'note' }), det = h('small', { class: 'sub' });
-      async function saveIp(v) { try { var r = await api('/admin/settings', { method: 'PUT', body: { lanIp: v } }); ipIn.value = r.settings.lanIp || ''; ipMsg.textContent = 'Saved.'; ipMsg.className = 'note'; var n = await api('/admin/settings'); S.net = n.net; paintNet(); } catch (e) { ipMsg.textContent = e.message; ipMsg.className = 'note er'; } }
-      content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Network address (IPv4)' }),
-        h('p', { class: 'sub', text: 'The address other phones and laptops on the same Wi-Fi open. It is shown on the site and in Termux. Leave empty to detect it automatically; type one if the Wi-Fi gave this phone a different address. The site listens on every address, so this only changes what is shown.' }),
-        h('div', { class: 'frm' }, h('label', null, 'IPv4 address', ipIn), h('label', null, 'Port', h('input', { value: String(location.port || 80), disabled: true, style: 'width:90px' })),
-          h('button', { class: 'btn', text: 'Save address', onclick: function () { saveIp(ipIn.value.trim()); } }), h('button', { class: 'btn gh', text: 'Use automatic', onclick: function () { saveIp(''); } })),
-        h('div', { class: 'note', id: 'tt-net-set' }), det, ipMsg));
-      ipIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveIp(ipIn.value.trim()); });
       content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Maintenance' }), h('p', { class: 'sub', text: 'Clear the global chat history for everyone. This cannot be undone.' }),
         h('button', { class: 'btn dg', text: 'Clear global chat', onclick: async function () { if (await confirmBox('Clear global chat?', 'All global messages are deleted for everyone.', 'Clear', true)) { try { await api('/admin/global/clear', { method: 'POST', body: {} }); toast('Global chat cleared'); } catch (e) { toast(e.message, true); } } } })));
       api('/admin/settings').then(function (r) {
-        ipIn.value = r.settings.lanIp || ''; S.net = r.net; det.textContent = 'Detected on this phone now: ' + ((r.net.detected || []).join(', ') || 'none'); paintNet();
         sp.value = r.settings.systemPrompt || ''; bl.value = (r.settings.blocklist || []).join(', '); mx.value = r.settings.maxUploadMB;
       }).catch(function (e) { msg.textContent = e.message; });
     }

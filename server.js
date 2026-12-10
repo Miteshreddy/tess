@@ -151,12 +151,12 @@ const server = app.listen(cfg.PORT, '0.0.0.0', () => {
     rows.forEach(r => console.log('  |  ' + r.padEnd(w - 2) + '|'));
     console.log('  +' + '-'.repeat(w) + '+\n');
   };
-  const D0 = require('./lib/db').data;
+  const D0 = require('./lib/db').data; if (D0.settings.lanIp !== undefined) { delete D0.settings.lanIp; require('./lib/db').save(); } // the address always follows the phone's own Wi-Fi settings
   const list = () => { const n = lanMod.siteAddress(cfg.PORT, D0.settings.lanIp); return n.ip ? [{ name: n.manual ? 'set in Settings' : 'Wi-Fi', address: n.ip }].concat(n.detected.filter(a => a !== n.ip).map(a => ({ name: 'also', address: a }))) : []; };
   const lan = list();
   if (lan.length) banner(lan);
   else lanMod.probe(cfg.PORT, p => banner(p ? [p] : []));
-  // Wi-Fi changed or the address was edited in Settings: print the new box and update every open page
+  // the phone's IPv4 changed (Wi-Fi settings, new network, router gave a new one): print the new box and update every open page
   let last = lan.length ? lan[0].address : '';
   const check = () => { const l = list(); const a = l.length ? l[0].address : ''; if (a && a !== last) { last = a; banner(l); require('./lib/hub').broadcast('net', lanMod.siteAddress(cfg.PORT, D0.settings.lanIp)); } };
   lanMod.onChange = check;

@@ -76,15 +76,7 @@ try {
   await openTitans(b.page);
   ok(await b.page.locator('.tt-nav button', { hasText: 'Admin' }).count() === 0, 'member has no Admin tab');
   ok(await b.page.locator('.tt-nav button', { hasText: 'Settings' }).count() === 1, 'member has a Settings tab');
-  console.log('Network address');
-  await b.page.locator('.tt-nav button', { hasText: 'Settings' }).click(); await b.page.locator('.tabs button', { hasText: 'Settings' }).click();
-  await b.page.waitForFunction(() => /now shows/.test((document.getElementById('tt-net-set') || {}).textContent || ''), null, { timeout: 5000 });
-  await b.page.fill('input[aria-label="IPv4 address"]', '999.1.1.1'); await b.page.click('button:has-text("Save address")');
-  await b.page.waitForSelector('.note.er:has-text("IPv4")', { timeout: 4000 }).then(() => ok(true, 'bad IPv4 is refused'), async () => ok(false, 'bad IPv4 is refused: ' + await b.page.evaluate(() => [...document.querySelectorAll('.tcard .note')].map(x => x.className + ':' + x.textContent).join(' | '))));
-  await b.page.fill('input[aria-label="IPv4 address"]', '192.168.50.7'); await b.page.click('button:has-text("Save address")');
-  await b.page.waitForFunction(() => /192\.168\.50\.7:8123/.test(document.getElementById('tt-net').textContent), null, { timeout: 5000 }).then(() => ok(true, 'new IPv4 shows on the site at once'), () => ok(false, 'new IPv4 shows on the site at once'));
-  await a.page.waitForFunction(() => /192\.168\.50\.7/.test((document.getElementById('tt-net') || {}).textContent || ''), null, { timeout: 25000 }).then(() => ok(true, 'other open pages update too'), () => ok(false, 'other open pages update too'));
-  await b.page.click('button:has-text("Use automatic")'); await b.page.waitForFunction(() => !/192\.168\.50\.7/.test(document.getElementById('tt-net-set').textContent), null, { timeout: 5000 }).then(() => ok(true, 'automatic address restored'), () => ok(false, 'automatic address restored'));
+  await b.page.waitForFunction(() => /^Other devices: http:\/\/\d+\.\d+\.\d+\.\d+:8123$/.test((document.getElementById('tt-net') || {}).textContent || ''), null, { timeout: 5000 }).then(() => ok(true, 'site shows the phone IPv4 and port'), async () => ok(false, 'site shows the phone IPv4 and port: ' + await b.page.evaluate(() => (document.getElementById('tt-net') || {}).textContent)));
   const mp = await b.page.evaluate(async t => (await fetch(t + '/admin/providers')).status, T); ok(mp === 200, 'member can manage AI providers');
   const mu = await b.page.evaluate(async t => (await fetch(t + '/admin/users')).status, T); ok(mu === 403, 'member cannot list users (403)');
   const forb = await b.page.evaluate(async t => (await fetch(t + '/admin/users', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TT': '1' }, body: JSON.stringify({ username: 'evil', password: 'xxxx' }) })).status, T); ok(forb === 403, 'member cannot add users (403)');
