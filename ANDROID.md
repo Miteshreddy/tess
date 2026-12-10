@@ -8,14 +8,14 @@ Install **Termux from F-Droid** (<https://f-droid.org/packages/com.termux/>). Th
 
 ## 2. Get the project (one time)
 **Option A – ZIP (no git needed).** On the phone, open this link in Chrome and let it download:
-<https://github.com/Miteshreddy/tess/archive/refs/heads/claude/nice-brown-joit02.zip>
+<https://github.com/Miteshreddy/tess/archive/refs/heads/main.zip>
 (about 230 MB – the offline AI model is inside). Then in Termux:
 
 ```bash
 termux-setup-storage                      # tap "Allow" – needed once
 pkg update -y && pkg install -y unzip
-cd ~ && unzip ~/storage/downloads/tess-claude-nice-brown-joit02.zip
-cd tess-claude-nice-brown-joit02
+cd ~ && unzip ~/storage/downloads/tess-main.zip
+cd tess-main
 bash android/termux-install.sh            # installs Node.js (needs internet once; the site's components are already in the folder)
 ```
 If the zip file has another name, run `ls ~/storage/downloads` and use that name.
@@ -23,7 +23,7 @@ If the zip file has another name, run `ls ~/storage/downloads` and use that name
 **Option B – git.**
 ```bash
 pkg update -y && pkg install -y git
-git clone -b claude/nice-brown-joit02 https://github.com/Miteshreddy/tess.git
+git clone https://github.com/Miteshreddy/tess.git
 cd tess && bash android/termux-install.sh
 ```
 

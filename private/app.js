@@ -528,18 +528,20 @@
       q.addEventListener('input', draw); draw(); repaintPick = function () { if (pop.isConnected) draw(); }; pickHost.appendChild(pop); setTimeout(function () { q.focus(); }, 20);
     }
     var dl = {}, repaintPick = null;
+    var dlPaint = null;
+    function repaintAll() { if (repaintPick) repaintPick(); if (dlPaint) dlPaint(); }
     async function fetchDevice(m) {
       var ok = await confirmBox('Download ' + m.name + '?', 'About ' + m.sizeMB + ' MB, one time (needs internet now). After that it runs fully offline on this device.', 'Download');
       if (!ok) return;
       try { await api('/offline/' + m.key + '/download', { method: 'POST', body: {} }); } catch (e) { return toast(e.message, true); }
-      dl[m.key] = 0; if (repaintPick) repaintPick(); toast('Downloading ' + m.name + '…');
+      dl[m.key] = 0; repaintAll(); toast('Downloading ' + m.name + '…');
       (function poll() {
         api('/offline').then(function (r) {
           var t = r.offline.filter(function (k) { return k.key === m.key; })[0]; if (!t) return;
           S.offline = S.offline.map(function (o) { return o.key === t.key ? Object.assign({}, o, { installed: t.installed }) : o; });
-          if (t.installed) { delete dl[m.key]; toast(m.name + ' is ready – works offline now.'); loadModels(); setModel(m.id); if (repaintPick) repaintPick(); return; }
-          if (t.job.state === 'error') { delete dl[m.key]; if (repaintPick) repaintPick(); return toast('Download failed: ' + t.job.error, true); }
-          dl[m.key] = t.job.total ? Math.min(99, Math.round(t.job.done / t.job.total * 100)) : 0; if (repaintPick) repaintPick(); setTimeout(poll, 1200);
+          if (t.installed) { delete dl[m.key]; toast(m.name + ' is ready – works offline now.'); loadModels(); setModel(m.id); repaintAll(); return; }
+          if (t.job.state === 'error') { delete dl[m.key]; repaintAll(); return toast('Download failed: ' + t.job.error, true); }
+          dl[m.key] = t.job.total ? Math.min(99, Math.round(t.job.done / t.job.total * 100)) : 0; repaintAll(); setTimeout(poll, 1200);
         }).catch(function () { setTimeout(poll, 3000); });
       })();
     }
@@ -586,12 +588,29 @@
         mn ? h('span', { class: 'note', style: 'align-self:center;margin-left:6px', text: mn + (m.stopped ? ' · stopped' : '') }) : null);
       return h('div', { class: 'ai-row a' }, h('div', { class: 'ai-in' }, avatar('', 'AI'), h('div', { class: 'col' }, body, acts)));
     }
+    function dlBox() {
+      var box = h('div', { class: 'dlbox' });
+      function paint() {
+        box.innerHTML = '';
+        var todo = allModels().filter(function (m) { return m.device && !m.installed; });
+        if (!todo.length) return;
+        box.appendChild(h('div', { class: 'dlh', text: 'Install an offline model (works with no internet afterwards)' }));
+        todo.forEach(function (m) {
+          var pc = dl[m.key];
+          box.appendChild(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: m.name }), h('small', { text: m.note || '' })),
+            h('button', { class: 'btn sm', disabled: pc !== undefined, text: pc !== undefined ? 'Downloading ' + pc + '%' : 'Install · ' + m.sizeMB + ' MB', onclick: function () { fetchDevice(m); } })));
+        });
+      }
+      paint(); dlPaint = function () { if (box.isConnected) paint(); };
+      return box;
+    }
     function drawMsgs() {
       msgsEl.innerHTML = '';
       if (!chat.messages.length) {
         var noModels = !allModels().length;
         msgsEl.appendChild(h('div', { class: 'ai-empty' }, h('h3', { text: 'How can I help, ' + S.me.name + '?' }),
           h('p', { text: noModels ? 'No AI models are connected yet.' + (S.me.role === 'admin' ? ' Add an API key in Admin → AI providers.' : ' Ask the admin to add one.') : 'Pick a model above and start typing. You can switch models any time.' }),
+          dlBox(),
           h('div', { class: 'sug' }, ['Explain recursion with a simple example', 'Write a Python function to check for palindromes', 'Give me a 5-step study plan for data structures', 'Summarise the key ideas of dynamic programming'].map(function (t) {
             return h('button', { text: t, onclick: function () { comp.setText(t); comp.focus(); } });
           }))));

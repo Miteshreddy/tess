@@ -127,7 +127,10 @@ try {
   await a.page.locator('.tt-nav button', { hasText: 'AI assistant' }).click();
   await a.page.locator('.mdl').click();
   ok(await a.page.locator('.mpop .mopt').filter({ hasText: 'Titan' }).count() >= 1, 'on-device models listed in picker');
-  await a.page.keyboard.press('Escape'); await a.page.locator('.tt-nav button', { hasText: 'Admin' }).click();
+  ok(await a.page.locator('.mpop .mopt', { hasText: 'Titan Coder' }).count() === 1, 'coding model offered in picker');
+  await a.page.keyboard.press('Escape'); await a.page.locator('.tt-nav button', { hasText: 'AI assistant' }).click();
+  ok(await a.page.locator('.dlbox .btn', { hasText: 'Install' }).count() >= 1, 'install button for offline models on the AI start screen');
+  await a.page.locator('.tt-nav button', { hasText: 'Admin' }).click();
   await a.page.locator('.tabs button', { hasText: 'AI providers' }).click();
   await a.page.selectOption('select[aria-label=Provider]', 'custom'); await a.page.fill('input[placeholder="Display name (optional)"]', 'Mock');
   await a.page.fill('input[placeholder="https://…/v1"]', 'http://127.0.0.1:9911/v1'); await a.page.fill('input[placeholder="API key"]', 'test-key');
