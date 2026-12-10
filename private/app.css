@@ -201,3 +201,4 @@ body.tt-on .help-fab{display:none}
 
 /* show code exactly as typed: no <= -> \2264 style font ligatures */
 .tt pre,.tt code,pre,code{font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0}
+.tt-net{padding:4px 12px 10px;font-size:11.5px;color:var(--mu);word-break:break-all;user-select:all}.tt-net:empty{display:none}

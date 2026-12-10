@@ -151,9 +151,16 @@ const server = app.listen(cfg.PORT, '0.0.0.0', () => {
     rows.forEach(r => console.log('  |  ' + r.padEnd(w - 2) + '|'));
     console.log('  +' + '-'.repeat(w) + '+\n');
   };
-  const lan = lanMod.addresses(cfg.PORT);
+  const D0 = require('./lib/db').data;
+  const list = () => { const n = lanMod.siteAddress(cfg.PORT, D0.settings.lanIp); return n.ip ? [{ name: n.manual ? 'set in Settings' : 'Wi-Fi', address: n.ip }].concat(n.detected.filter(a => a !== n.ip).map(a => ({ name: 'also', address: a }))) : []; };
+  const lan = list();
   if (lan.length) banner(lan);
   else lanMod.probe(cfg.PORT, p => banner(p ? [p] : []));
+  // Wi-Fi changed or the address was edited in Settings: print the new box and update every open page
+  let last = lan.length ? lan[0].address : '';
+  const check = () => { const l = list(); const a = l.length ? l[0].address : ''; if (a && a !== last) { last = a; banner(l); require('./lib/hub').broadcast('net', lanMod.siteAddress(cfg.PORT, D0.settings.lanIp)); } };
+  lanMod.onChange = check;
+  setInterval(check, 20000).unref();
   if (cfg.LOCAL_MODELS) providers.autodetectLocal().then(() => providers.refreshAll(true)).catch(() => {}); else providers.refreshAll(true).catch(() => {});
   if (cfg.LOCAL_MODELS) require('./lib/llama').autostart(titans.llamaReady).catch(() => {}); // starts llama.cpp with the best downloaded GGUF model, if any
 });
