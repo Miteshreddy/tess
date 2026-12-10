@@ -26,6 +26,7 @@ button,input,select{font-family:inherit}
 .nav .burger{display:none;background:none;border:0;color:#fff;font-size:26px;padding:0 14px;cursor:pointer}
 
 /* ───── generic page parts ───── */
+html,body{overflow-x:clip}
 .page{padding:0 4.6% 80px 4.6%;position:relative;left:2px}
 .btn-orange{background:#eb6645;color:#fff;border:0;border-radius:3px;font-weight:700;cursor:pointer;font-size:16px;text-transform:none}
 .btn-orange:hover{background:#d9573a}
@@ -139,10 +140,16 @@ table.o tbody tr:nth-child(even){background:#f6f6f6}
 .sumbox{background:#e6e6e6;border:1px solid #cfcfcf;font:italic 9.5px 'JetBrains Mono',monospace;padding:6px;margin-top:8px;white-space:pre;overflow:auto}
 .vconsole{display:none;background:#111;color:#8f8;font:13px/1.4 'JetBrains Mono',monospace;padding:10px;height:150px;overflow:auto;border:1px solid #333;margin-top:4px;white-space:pre-wrap}
 
-@media (max-width:1589px){
+@media (max-width:1589px) and (min-width:1366px){
+  .nav .links{margin-left:12px}
+  .nav .links>a,.nav .links>.more>a{font-size:clamp(12.5px,1.02vw,15.5px);padding:0 clamp(4px,.45vw,8.5px)}
+  .nav .logout{font-size:clamp(12.5px,1vw,16px);padding-right:14px;padding-left:8px}
+  .nav .brand img{height:48px}
+}
+@media (max-width:1365px){
   .nav{height:auto;flex-wrap:wrap}
   .nav .burger{display:block;margin-left:auto}
-  .nav .links{display:none;order:5;width:100%;flex-direction:column;margin:0;padding:6px 0;background:#031952}
+  .nav .links{display:none;order:5;width:100%;flex:0 0 100%;flex-direction:column;margin:0;padding:6px 0;background:#031952}
   .nav.open .links{display:flex}
   .nav .links>a,.nav .links>.more>a{height:44px;padding:0 20px}
   .nav .more{flex-direction:column}

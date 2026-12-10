@@ -262,7 +262,7 @@
     var admin = S.me.role === 'admin';
     peopleEl = h('div', { class: 'tt-people' });
     var nav = h('div', { class: 'tt-nav' });
-    [['global', 'globe', 'Global chat'], ['ai', 'bot', 'AI assistant'], ['files', 'folder', 'Files']].concat(admin ? [['admin', 'shield', 'Admin']] : []).forEach(function (x) {
+    [['global', 'globe', 'Global chat'], ['ai', 'bot', 'AI assistant'], ['files', 'folder', 'Files']].concat([['admin', 'shield', admin ? 'Admin' : 'Settings']]).forEach(function (x) {
       var b = h('button', { onclick: function () { go({ k: x[0] }); } }, ic(x[1]), h('span', { text: x[2] }), x[0] === 'global' ? h('span', { class: 'tt-badge', id: 'bg-global', hidden: true }) : null);
       navBtns[x[0]] = b; nav.appendChild(b);
     });
@@ -487,6 +487,7 @@
   function pickDefaultModel() {
     var saved = ''; try { saved = localStorage.getItem('tt.model') || ''; } catch (e) {}
     var m = modelById(saved); if (m && !(m.device && !m.installed)) return saved;
+    var best = S.models.filter(function (x) { return /gpt-oss-120b/i.test(x.id); })[0]; if (best) return best.id; // strongest at hard coding problems
     var lm = allModels().filter(function (x) { return x.hostm && x.id.indexOf('host::') !== 0; }).sort(function (a, b) { return (b.name.indexOf('Max') >= 0 ? 0 : 1) - (a.name.indexOf('Max') >= 0 ? 0 : 1); })[0]; if (lm) return lm.id;
     var hm = (S.host || []).slice().sort(function (a, b) { return (b.kind === 'code' ? 1 : 0) - (a.kind === 'code' ? 1 : 0) || (b.hostOnly ? 1 : 0) - (a.hostOnly ? 1 : 0); })[0]; if (hm) return 'host::' + hm.key;
     var c = S.models.filter(function (x) { return !x.local; })[0] || S.models[0]; if (c) return c.id;
@@ -553,7 +554,7 @@
             h('span', { text: m.name }), m.code ? h('span', { class: 'tag code', text: 'CODE' }) : null, m.free ? h('span', { class: 'tag free', text: 'FREE' }) : null, m.vision ? h('span', { class: 'tag', text: 'VISION' }) : null,
             m.hostm ? h('span', { class: 'tag host', text: 'HOST · FAST' }) : null, m.device ? h('span', { class: 'tag dev', text: m.unsupported ? 'NEEDS GPU BROWSER' : dis ? (pc !== undefined ? 'DOWNLOADING ' + pc + '%' : 'GET · ' + m.sizeMB + ' MB') : (m.gpu ? 'OFFLINE · GPU' : 'OFFLINE') }) : null)); n++;
         });
-        if (!n) ml.appendChild(h('div', { class: 'sys', style: 'margin:16px', text: S.models.length ? 'No match.' : 'No AI providers are connected yet. ' + (S.me.role === 'admin' ? 'Add one in Admin → AI providers.' : 'Ask the admin to add one.') }));
+        if (!n) ml.appendChild(h('div', { class: 'sys', style: 'margin:16px', text: S.models.length ? 'No match.' : 'No AI providers are connected yet. ' + 'Add one in ' + (S.me.role === 'admin' ? 'Admin' : 'Settings') + ' → AI providers.' }));
       }
       q.addEventListener('input', draw); draw(); repaintPick = function () { if (pop.isConnected) draw(); }; pickHost.appendChild(pop); setTimeout(function () { q.focus(); }, 20);
     }
@@ -660,7 +661,7 @@
         box.innerHTML = '';
         var eng = S.engine || {}, rows = [];
         if (eng.supported && !eng.installed) {
-          var admin = S.me.role === 'admin';
+          var admin = true; // every member may install models
           rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: 'Fast mode – run models on the host PC' }), h('small', { text: 'Uses the CPU/GPU of the computer that runs this site, so every phone and laptop on the network gets fast answers. One-time ~240 MB engine install.' })),
             admin ? h('button', { class: 'btn sm', disabled: engBusy, text: engBusy ? 'Installing…' : 'Turn on', onclick: enableEngine }) : h('span', { class: 'note', text: 'Ask the admin' })));
         }
@@ -674,7 +675,7 @@
         }
         var ll = S.llama || {};
         if (ll.termux || ll.found) {
-          var admin2 = S.me.role === 'admin';
+          var admin2 = true; // every member may install models
           if (!ll.found) {
             rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: 'Phone AI engine (llama.cpp)' }), h('small', { text: 'Runs the best coding models on this phone\'s own processor and shares them with every device on the network. One-time install, needs internet.' })),
               admin2 ? h('button', { class: 'btn sm', disabled: llBusy, text: llBusy ? (ll.binJob && ll.binJob.state === 'running' ? 'Installing…' : 'Working…') : 'Turn on', onclick: enableLlama }) : h('span', { class: 'note', text: 'Ask the admin' })));
@@ -706,7 +707,7 @@
       if (!chat.messages.length) {
         var noModels = !allModels().length;
         msgsEl.appendChild(h('div', { class: 'ai-empty' }, h('h3', { text: 'How can I help, ' + S.me.name + '?' }),
-          h('p', { text: noModels ? 'No AI models are connected yet.' + (S.me.role === 'admin' ? ' Add an API key in Admin → AI providers.' : ' Ask the admin to add one.') : 'Pick a model above and start typing. You can switch models any time.' }),
+          h('p', { text: noModels ? 'No AI models are connected yet.' + ' Add an API key in ' + (S.me.role === 'admin' ? 'Admin' : 'Settings') + ' → AI providers.' : 'Pick a model above and start typing. You can switch models any time.' }),
           dlBox(),
           h('div', { class: 'sug' }, ['Explain recursion with a simple example', 'Write a Python function to check for palindromes', 'Give me a 5-step study plan for data structures', 'Summarise the key ideas of dynamic programming'].map(function (t) {
             return h('button', { text: t, onclick: function () { comp.setText(t); comp.focus(); } });
@@ -872,15 +873,17 @@
 
   /* ───────────── admin ───────────── */
   function viewAdmin(v) {
-    v.tab = v.tab || 'users';
+    var isAdm = S.me.role === 'admin';
+    v.tab = v.tab || (isAdm ? 'users' : 'providers');
+    if (!isAdm && v.tab === 'users') v.tab = 'providers';
     var content = h('div'), tabs = h('div', { class: 'tabs' });
     var wrap = h('div', { class: 'adm' }, tabs, content);
-    main.appendChild(topbar('Admin')); main.appendChild(h('div', { class: 'tt-body' }, wrap));
+    main.appendChild(topbar(isAdm ? 'Admin' : 'Settings')); main.appendChild(h('div', { class: 'tt-body' }, wrap));
     var timers = [];
     v.cleanup = function () { timers.forEach(clearInterval); };
     function drawTabs() {
       tabs.innerHTML = '';
-      [['users', 'Users'], ['providers', 'AI providers'], ['device', 'On-device models'], ['settings', 'Settings']].forEach(function (t) {
+      (isAdm ? [['users', 'Users']] : []).concat([['providers', 'AI providers'], ['device', 'On-device models'], ['settings', 'Settings']]).forEach(function (t) {
         tabs.appendChild(h('button', { class: v.tab === t[0] ? 'on' : '', text: t[1], onclick: function () { v.tab = t[0]; show(); } }));
       });
     }
@@ -932,6 +935,7 @@
         addB.disabled = false; addB.textContent = 'Add & fetch models';
       });
       content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Connect an AI provider' }),
+        h('p', { class: 'sub' }, h('b', { text: 'Best for hard LeetCode: ' }), 'pick Groq, paste a free key from console.groq.com/keys, then choose openai/gpt-oss-120b in the chatbot.'),
         h('p', { class: 'sub', text: 'Paste an API key. Models are discovered automatically and appear in the chatbot for everyone; the list refreshes itself every few minutes and whenever the page reloads.' }),
         h('div', { class: 'frm' }, h('label', null, 'Provider', sel), h('label', null, 'Name', nm)),
         h('div', { class: 'frm', style: 'margin-top:10px' }, h('label', { style: 'flex:2' }, 'Base URL', url), h('label', { style: 'flex:2' }, 'API key', key), addB), err,

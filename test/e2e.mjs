@@ -38,7 +38,6 @@ async function gateIn(page) {
 }
 async function openTitans(page, user, pw) {
   await page.goto(ORIGIN + B + '/local/student/todays_titans.php');
-  await page.locator('#ttHead').click({ clickCount: 3, delay: 40 });
   await page.waitForSelector('#authModal.on, #ttRoot:not([hidden])');
   if (await page.locator('#authModal.on').count()) { await page.fill('#lu', user); await page.fill('#lp', pw); await page.click('#lb'); }
   await page.waitForSelector('#ttRoot:not([hidden]) .tt-side', { timeout: 8000 });
@@ -81,6 +80,9 @@ try {
   const b = await newUser('reds'); await gateIn(b.page);
   await openTitans(b.page, 'reds', USER_PW);
   ok(await b.page.locator('.tt-nav button', { hasText: 'Admin' }).count() === 0, 'member has no Admin tab');
+  ok(await b.page.locator('.tt-nav button', { hasText: 'Settings' }).count() === 1, 'member has a Settings tab');
+  const mp = await b.page.evaluate(async t => (await fetch(t + '/admin/providers')).status, T); ok(mp === 200, 'member can manage AI providers');
+  const mu = await b.page.evaluate(async t => (await fetch(t + '/admin/users')).status, T); ok(mu === 403, 'member cannot list users (403)');
   const forb = await b.page.evaluate(async t => (await fetch(t + '/admin/users', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-TT': '1' }, body: JSON.stringify({ username: 'evil', password: 'xxxx' }) })).status, T); ok(forb === 403, 'member cannot add users (403)');
   const noh = await b.page.evaluate(async t => (await fetch(t + '/admin/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, T); ok(noh === 403 || noh === 400, 'POST without X-TT header refused');
 

@@ -264,7 +264,9 @@
       clicks++; clearTimeout(tmr); tmr = setTimeout(function () { clicks = 0; }, 900);
       if (clicks >= 3) { clicks = 0; mount(); }
     });
-    if (location.hash === '#open') { history.replaceState(null, '', location.pathname + location.search); mount(); }
+    // one click on "Today's Titans" in the menu opens the workspace (or its sign-in box) straight away
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    mount();
     // Esc twice quickly hides the workspace instantly (boss key)
     var lastEsc = 0;
     document.addEventListener('keydown', function (e) {
