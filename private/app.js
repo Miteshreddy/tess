@@ -195,7 +195,7 @@
     if (dead) return;
     es = new EventSource(A.api + '/events');
     function on(n, f) { es.addEventListener(n, function (e) { var d = {}; try { d = JSON.parse(e.data); } catch (x) {} if (!dead) f(d); }); }
-    on('hello', function (d) { setOnline(d.online || []); if (S.hadConn && S.view.resync) S.view.resync(); S.hadConn = true; });
+    on('hello', function (d) { setOnline(d.online || []); if (S.view.resync) S.view.resync(); S.hadConn = true; });
     on('presence', function (d) { S.online[d.uid] = d.online; if (S.byId[d.uid] && d.lastSeen) S.byId[d.uid].lastSeen = d.lastSeen; paintPresence(); });
     on('global', function (m) {
       if (S.view.k === 'global' && S.view.on) S.view.on.global(m);
@@ -413,7 +413,7 @@
       list.appendChild(msgEl(m, prev)); if (stick) toBottom(list);
     }
     async function first() {
-      try { var r = await api(base + '?limit=60'); msgs = r.messages; more = r.more; msgs.forEach(function (m) { seen[m.id] = 1; }); renderAll(); api('/read', { method: 'POST', body: { scope: isG ? 'global' : peer } }); }
+      try { var r = await api(base + '?limit=60'); msgs = r.messages; more = r.more; seen = {}; msgs.forEach(function (m) { seen[m.id] = 1; }); renderAll(); v.resync(); api('/read', { method: 'POST', body: { scope: isG ? 'global' : peer } }); }
       catch (e) { list.appendChild(h('div', { class: 'errbox', text: e.message })); }
       comp.focus();
     }

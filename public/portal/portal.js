@@ -71,10 +71,11 @@
       t.addEventListener('click', function () {
         $$('.tab').forEach(function (x) { x.classList.toggle('on', x === t); });
         var face = t.getAttribute('data-tab') === 'face';
-        $('#pwForm').hidden = face; $('#faceForm').hidden = !face;
+        $('#pwForm').hidden = face; $('#faceForm').hidden = !face; var cd = $('.card'); if (cd) cd.classList.toggle('wide', face);
       });
     });
     $('#qbtn').addEventListener('click', function () { $('#faceHelp').classList.add('on'); });
+    var lf = $('#lfab'); if (lf) lf.addEventListener('click', function () { $('#faceHelp').classList.add('on'); });
     $('.forgot').addEventListener('click', function (e) { /* real link to the forgot-password page */ });
     $('#fu').addEventListener('input', function () { var b = $('#proceed'); b.disabled = !this.value.trim(); b.classList.toggle('dim', !this.value.trim()); });
     $('#faceForm').addEventListener('submit', function (e) { e.preventDefault(); });
