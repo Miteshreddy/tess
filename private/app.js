@@ -267,6 +267,9 @@
     main = h('div', { class: 'tt-main' });
     var wrap = h('div', { class: 'tt' }, side, main);
     root.appendChild(wrap); S.wrap = wrap;
+    function fit() { if (dead) return; window.scrollTo(0, 0); var top = wrap.getBoundingClientRect().top; wrap.style.height = Math.max(380, window.innerHeight - Math.max(0, top)) + 'px'; }
+    fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', function () { setTimeout(fit, 200); });
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (!dead) { var top = wrap.getBoundingClientRect().top; wrap.style.height = Math.max(380, window.visualViewport.height - Math.max(0, top)) + 'px'; } });
     wrap.addEventListener('click', function (e) { if (wrap.classList.contains('open') && !e.target.closest('.tt-side') && !e.target.closest('.tt-burger')) wrap.classList.remove('open'); });
     renderPeople();
   }
@@ -367,7 +370,7 @@
   }
   function viewChat(v) {
     var isG = v.k === 'global', peer = v.peer, base = isG ? '/global' : '/dm/' + peer;
-    var msgs = [], seen = {}, more = false, loading = false, typTimer = null;
+    var msgs = [], seen = {}, more = false, loading = false, typTimer = null, lastDay = '';
     var list = h('div', { class: 'msgs' }), typ = h('div', { class: 'typing' });
     var title = isG ? 'Global chat' : uname(peer);
     var sub = isG ? '' : (S.online[peer] ? 'online' : 'last seen ' + ago((S.byId[peer] || {}).lastSeen));
@@ -394,9 +397,9 @@
       list.innerHTML = '';
       if (more) list.appendChild(h('button', { class: 'tmore', text: 'Load earlier messages', onclick: older }));
       if (!msgs.length) list.appendChild(h('div', { class: 'sys', text: isG ? 'No messages yet. Say hello to everyone.' : 'No messages yet. Start the conversation with ' + uname(peer) + '.' }));
-      var prev = null;
+      var prev = null; lastDay = '';
       msgs.forEach(function (m) {
-        if (!prev || dayLabel(prev.ts) !== dayLabel(m.ts)) list.appendChild(h('div', { class: 'day', text: dayLabel(m.ts) }));
+        if (dayLabel(m.ts) !== lastDay) { lastDay = dayLabel(m.ts); list.appendChild(h('div', { class: 'day', text: lastDay })); }
         list.appendChild(msgEl(m, prev)); prev = m;
       });
       if (keep) list.scrollTop = prevT + (list.scrollHeight - prevH); else toBottom(list);
@@ -406,7 +409,7 @@
       var stick = nearBottom(list) || senderOf(m) === S.me.id;
       var prev = msgs[msgs.length - 1]; msgs.push(m);
       var emp = list.querySelector('.sys'); if (emp) emp.remove();
-      if (!prev || dayLabel(prev.ts) !== dayLabel(m.ts)) list.appendChild(h('div', { class: 'day', text: dayLabel(m.ts) }));
+      if (dayLabel(m.ts) !== lastDay) { lastDay = dayLabel(m.ts); list.appendChild(h('div', { class: 'day', text: lastDay })); }
       list.appendChild(msgEl(m, prev)); if (stick) toBottom(list);
     }
     async function first() {
@@ -423,7 +426,7 @@
       var tmp = { id: 'p' + Math.random().toString(36).slice(2), uid: S.me.id, from: S.me.id, to: peer, text: text, ts: Date.now(), files: files.map(function (f) { return { id: f.id, name: f.name, size: f.size, mime: f.mime }; }), pending: true };
       var stick = true; var emp = list.querySelector('.sys'); if (emp) emp.remove();
       var prev = msgs[msgs.length - 1];
-      if (!prev || dayLabel(prev.ts) !== dayLabel(tmp.ts)) list.appendChild(h('div', { class: 'day', text: dayLabel(tmp.ts) }));
+      if (dayLabel(tmp.ts) !== lastDay) { lastDay = dayLabel(tmp.ts); list.appendChild(h('div', { class: 'day', text: lastDay })); }
       var el = msgEl(tmp, prev); list.appendChild(el); if (stick) toBottom(list);
       try {
         var m = await api(base, { method: 'POST', body: { text: text, files: files.map(function (f) { return f.id; }) } });

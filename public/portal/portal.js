@@ -231,7 +231,7 @@
         askLogin();
       }).catch(function () { toast('Network error'); });
     }
-    function show(on) { $('#decoy').hidden = on; $('#ttRoot').hidden = !on; document.title = on ? 'Course Performance' : 'Course Performance'; }
+    function show(on) { $('#decoy').hidden = on; $('#ttRoot').hidden = !on; document.body.classList.toggle('tt-on', !!on); document.title = on ? 'Course Performance' : 'Course Performance'; }
     function load(me) {
       var s = document.createElement('script'); s.src = API + '/app.js?v=' + Date.now();
       s.onload = function () { mounted = true; show(true); window.TitansApp && window.TitansApp.start({ api: API, me: me, root: $('#ttRoot'), hide: function () { show(false); }, lock: function () { fetch(API + '/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'X-TT': '1' } }).then(function () { location.reload(); }); } }); };

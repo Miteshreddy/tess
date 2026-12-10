@@ -138,7 +138,7 @@ table.o tbody tr:nth-child(even){background:#f6f6f6}
 .sumbox{background:#e6e6e6;border:1px solid #cfcfcf;font:italic 9.5px 'JetBrains Mono',monospace;padding:6px;margin-top:8px;white-space:pre;overflow:auto}
 .vconsole{display:none;background:#111;color:#8f8;font:13px/1.4 'JetBrains Mono',monospace;padding:10px;height:150px;overflow:auto;border:1px solid #333;margin-top:4px;white-space:pre-wrap}
 
-@media (max-width:1100px){
+@media (max-width:1579px){
   .nav{height:auto;flex-wrap:wrap}
   .nav .burger{display:block;margin-left:auto}
   .nav .links{display:none;order:5;width:100%;flex-direction:column;margin:0;padding:6px 0;background:#031952}
@@ -150,6 +150,14 @@ table.o tbody tr:nth-child(even){background:#f6f6f6}
   .nav .logout{order:3;padding:0 6px;font-size:14px;margin-left:0}
   .nav .brand{height:63px}
   .nav .logout{height:63px}
+}
+@media (max-width:700px){
+  .nav .brand img,.nav img.logo{height:40px;width:auto}
+  .nav .brand{height:56px;flex:none}.nav .logout{height:56px;line-height:56px;font-size:11.5px;padding:0 2px;white-space:nowrap;flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right;display:block;order:2;margin-left:0}.nav .burger{order:3;flex:none;margin-left:0}
+  .nav .burger{padding:0 10px}
+}
+@media (max-width:1100px){
+  #decoy{overflow-x:auto}#decoy table.o{table-layout:auto;min-width:680px}
   .page{padding:0 14px 80px}
   .card{flex-direction:column;padding:12px}
   .thumb{width:100%;margin:0 0 12px 0}
