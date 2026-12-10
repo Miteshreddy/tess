@@ -41,8 +41,10 @@ The small model **Titan Nano (SmolLM2 135M)** is already inside the project. The
 itself automatically – nothing to download. In **Today's Titans → AI assistant** pick the model tagged **OFFLINE**; it runs
 inside Chrome with WebAssembly, so airplane mode is fine. (The first answer takes a few seconds while the model loads.)
 
-**Coding questions:** in the AI assistant open the model picker and tap **Titan Coder (Gemma 3 1B) – GET · 870 MB**. It downloads once
-(needs internet and ~3 GB free RAM) and then answers any coding question offline. Or from Termux: `node tools/get-model.js coder`.
+**Coding questions:** in the AI assistant use the **Install** button for **Titan Coder (Gemma 3 1B, 870 MB)**. It downloads once
+(needs internet and ~3 GB free RAM) and then answers coding questions offline. Or from Termux: `node tools/get-model.js coder`.
+Open the site as `http://localhost:8000` in Chrome: if your phone supports WebGPU the model then runs on the GPU (label `OFFLINE · GPU`, much faster).
+The bigger **Titan Coder Pro (3.8B, 2.3 GB)** needs a recent high-end phone with WebGPU and ~6 GB free RAM.
 
 Want better general answers? Download the bigger chat model once (needs internet, ~390 MB, needs ~1.5 GB free RAM):
 ```bash

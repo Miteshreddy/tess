@@ -127,7 +127,7 @@ try {
   await a.page.locator('.tt-nav button', { hasText: 'AI assistant' }).click();
   await a.page.locator('.mdl').click();
   ok(await a.page.locator('.mpop .mopt').filter({ hasText: 'Titan' }).count() >= 1, 'on-device models listed in picker');
-  ok(await a.page.locator('.mpop .mopt', { hasText: 'Titan Coder' }).count() === 1, 'coding model offered in picker');
+  ok(await a.page.locator('.mpop .mopt', { hasText: 'Titan Coder (Gemma' }).count() === 1 && await a.page.locator('.mpop .mopt', { hasText: 'Titan Coder Pro' }).count() === 1, 'both coding models offered in picker');
   await a.page.keyboard.press('Escape'); await a.page.locator('.tt-nav button', { hasText: 'AI assistant' }).click();
   ok(await a.page.locator('.dlbox .btn', { hasText: 'Install' }).count() >= 1, 'install button for offline models on the AI start screen');
   await a.page.locator('.tt-nav button', { hasText: 'Admin' }).click();

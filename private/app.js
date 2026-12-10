@@ -236,7 +236,8 @@
   /* ───────────── layout ───────────── */
   function start(opts) {
     A = opts; root = opts.root; dead = false; document.body.classList.add('tt-on');
-    S = { me: opts.me, users: [], byId: {}, online: {}, unread: { global: 0, dm: {} }, view: { k: '' }, models: [], offline: [], chats: [], modelsAt: 0, hadConn: false };
+    S = { me: opts.me, users: [], byId: {}, online: {}, unread: { global: 0, dm: {} }, view: { k: '' }, models: [], offline: [], chats: [], modelsAt: 0, hadConn: false, gpu: { ok: false, f16: false } };
+    detectGpu();
     S.byId[S.me.id] = S.me;
     root.innerHTML = '';
     root.addEventListener('click', function (e) {
@@ -475,7 +476,7 @@
   }
   function allModels() {
     var out = S.models.map(function (m) { return m; });
-    S.offline.forEach(function (t) { out.push({ id: 'local::' + t.key, key: t.key, name: t.label, provider: 'On this device (no internet)', device: true, installed: t.installed, free: true, code: t.kind === 'code', sizeMB: t.sizeMB, note: t.note }); });
+    S.offline.forEach(function (t) { var pl = devPlan(t); out.push({ id: 'local::' + t.key, key: t.key, name: t.label, provider: 'On this device (no internet)', device: true, installed: pl.installed, unsupported: pl.unsupported, dtype: pl.dtype, gpu: pl.device === 'webgpu', free: true, code: t.kind === 'code', sizeMB: pl.sizeMB, note: t.note }); });
     return out;
   }
   function modelById(id) { return allModels().filter(function (m) { return m.id === id; })[0]; }
@@ -485,6 +486,22 @@
     var c = S.models.filter(function (x) { return !x.local; })[0] || S.models[0]; if (c) return c.id;
     var d = allModels().filter(function (x) { return x.device && x.installed; })[0]; return d ? d.id : '';
   }
+  /* which build of an on-device model to use: GPU (WebGPU, fast) when the browser has one, else the CPU (WebAssembly) build */
+  function detectGpu() {
+    S.gpu = { ok: false, f16: false };
+    if (!navigator.gpu || !navigator.gpu.requestAdapter) return Promise.resolve();
+    return navigator.gpu.requestAdapter().then(function (a) { if (a) { S.gpu = { ok: true, f16: !!(a.features && a.features.has('shader-f16')) }; loadModels(); } }).catch(function () {});
+  }
+  function devPlan(t) {
+    var dts = t.dtypes || {}, g = S.gpu || {}, c = [];
+    if (g.ok && g.f16 && dts.q4f16) c.push(['q4f16', 'webgpu']);
+    if (g.ok && dts.q4 && !t.gpuOnly) c.push(['q4', 'webgpu']);
+    if (!t.gpuOnly && dts.q4) c.push(['q4', 'wasm']);
+    if (!c.length) return { unsupported: true, sizeMB: t.sizeMB, installed: false };
+    var pick = c.filter(function (x) { return dts[x[0]].installed; })[0] || c[0];
+    return { dtype: pick[0], device: pick[1], installed: dts[pick[0]].installed, sizeMB: dts[pick[0]].sizeMB, job: dts[pick[0]].job };
+  }
+  function killWorker() { if (worker) { try { worker.terminate(); } catch (e) {} worker = null; } }
   function getWorker() {
     if (worker) return worker;
     worker = new Worker(A.api + '/llm-worker.js', { type: 'module' });
@@ -526,9 +543,9 @@
         allModels().filter(function (m) { return !f || (m.name + ' ' + m.provider).toLowerCase().indexOf(f) >= 0; }).forEach(function (m) {
           if (m.provider !== last) { ml.appendChild(h('div', { class: 'grp', text: m.provider })); last = m.provider; }
           var dis = m.device && !m.installed, pc = dl[m.key];
-          ml.appendChild(h('button', { class: 'mopt' + (m.id === model ? ' on' : ''), title: m.note || '', onclick: function () { if (dis) { if (pc === undefined) fetchDevice(m); return; } setModel(m.id); pop.remove(); } },
+          ml.appendChild(h('button', { class: 'mopt' + (m.id === model ? ' on' : ''), title: m.note || '', onclick: function () { if (m.unsupported) return fetchDevice(m); if (dis) { if (pc === undefined) fetchDevice(m); return; } setModel(m.id); pop.remove(); } },
             h('span', { text: m.name }), m.code ? h('span', { class: 'tag code', text: 'CODE' }) : null, m.free ? h('span', { class: 'tag free', text: 'FREE' }) : null, m.vision ? h('span', { class: 'tag', text: 'VISION' }) : null,
-            m.device ? h('span', { class: 'tag dev', text: dis ? (pc !== undefined ? 'DOWNLOADING ' + pc + '%' : 'GET · ' + m.sizeMB + ' MB') : 'OFFLINE' }) : null)); n++;
+            m.device ? h('span', { class: 'tag dev', text: m.unsupported ? 'NEEDS GPU BROWSER' : dis ? (pc !== undefined ? 'DOWNLOADING ' + pc + '%' : 'GET · ' + m.sizeMB + ' MB') : (m.gpu ? 'OFFLINE · GPU' : 'OFFLINE') }) : null)); n++;
         });
         if (!n) ml.appendChild(h('div', { class: 'sys', style: 'margin:16px', text: S.models.length ? 'No match.' : 'No AI providers are connected yet. ' + (S.me.role === 'admin' ? 'Add one in Admin → AI providers.' : 'Ask the admin to add one.') }));
       }
@@ -538,14 +555,15 @@
     var dlPaint = null;
     function repaintAll() { if (repaintPick) repaintPick(); if (dlPaint) dlPaint(); }
     async function fetchDevice(m) {
+      if (m.unsupported) return toast(m.name + ' needs a GPU-enabled browser (WebGPU with FP16): Chrome or Edge on a recent PC or phone, opened as http://localhost or https. On a plain http://192.168… address browsers switch WebGPU off.', true);
       var ok = await confirmBox('Download ' + m.name + '?', 'About ' + m.sizeMB + ' MB, one time (needs internet now). After that it runs fully offline on this device.', 'Download');
       if (!ok) return;
-      try { await api('/offline/' + m.key + '/download', { method: 'POST', body: {} }); } catch (e) { return toast(e.message, true); }
+      try { await api('/offline/' + m.key + '/download', { method: 'POST', body: { dtype: m.dtype } }); } catch (e) { return toast(e.message, true); }
       dl[m.key] = 0; repaintAll(); toast('Downloading ' + m.name + '…');
       (function poll() {
         api('/offline').then(function (r) {
-          var t = r.offline.filter(function (k) { return k.key === m.key; })[0]; if (!t) return;
-          S.offline = S.offline.map(function (o) { return o.key === t.key ? Object.assign({}, o, { installed: t.installed }) : o; });
+          var t0 = r.offline.filter(function (k) { return k.key === m.key; })[0]; if (!t0) return;
+          S.offline = r.offline; var t = { installed: t0.dtypes[m.dtype].installed, job: t0.dtypes[m.dtype].job };
           if (t.installed) { delete dl[m.key]; toast(m.name + ' is ready – works offline now.'); loadModels(); setModel(m.id); repaintAll(); return; }
           if (t.job.state === 'error') { delete dl[m.key]; repaintAll(); return toast('Download failed: ' + t.job.error, true); }
           dl[m.key] = t.job.total ? Math.min(99, Math.round(t.job.done / t.job.total * 100)) : 0; repaintAll(); setTimeout(poll, 1200);
@@ -599,13 +617,13 @@
       var box = h('div', { class: 'dlbox' });
       function paint() {
         box.innerHTML = '';
-        var todo = allModels().filter(function (m) { return m.device && !m.installed; });
+        var todo = allModels().filter(function (m) { return m.device && !m.installed; }).sort(function (a, b) { return (a.unsupported ? 1 : 0) - (b.unsupported ? 1 : 0); });
         if (!todo.length) return;
         box.appendChild(h('div', { class: 'dlh', text: 'Install an offline model (works with no internet afterwards)' }));
         todo.forEach(function (m) {
           var pc = dl[m.key];
           box.appendChild(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: m.name }), h('small', { text: m.note || '' })),
-            h('button', { class: 'btn sm', disabled: pc !== undefined, text: pc !== undefined ? 'Downloading ' + pc + '%' : 'Install · ' + m.sizeMB + ' MB', onclick: function () { fetchDevice(m); } })));
+            h('button', { class: 'btn sm', disabled: pc !== undefined, text: m.unsupported ? 'Needs GPU browser' : pc !== undefined ? 'Downloading ' + pc + '%' : 'Install · ' + m.sizeMB + ' MB', onclick: function () { fetchDevice(m); } })));
         });
       }
       paint(); dlPaint = function () { if (box.isConnected) paint(); };
@@ -698,13 +716,14 @@
       }
     }
 
-    function runLocal(m, o, body, status, onTok, finish, fail, getAcc) {
-      var key = m.id.slice(7), tier = S.offline.filter(function (t) { return t.key === key; })[0];
+    function runLocal(m, o, body, status, onTok, finish, fail, getAcc, retried) {
+      var key = m.id.slice(7), tier = S.offline.filter(function (t) { return t.key === key; })[0], plan = devPlan(tier);
+      if (plan.unsupported) return fail(tier.label + ' needs a browser with WebGPU. Pick another model.');
       var hist = [{ role: 'system', content: tier.system || 'You are Titan, a friendly and concise assistant running fully offline on the user\'s own device. Answer clearly. Use short code blocks when helpful.' }];
       var msgs = chat.messages.slice(); if (o.regenerate) { /* last is user */ }
       msgs.slice(-9).forEach(function (x) { hist.push({ role: x.role === 'assistant' ? 'assistant' : 'user', content: x.content || '' }); });
       var userText = o.regenerate ? null : o.text, started = false, finished = false;
-      status.textContent = 'Loading on-device model…';
+      status.textContent = 'Loading on-device model' + (plan.device === 'webgpu' ? ' (GPU)' : '') + '…';
       var w;
       try { w = getWorker(); } catch (e) { return fail('This browser cannot run on-device models (module workers unavailable).'); }
       function cleanup() { w.removeEventListener('message', onmsg); w.removeEventListener('error', onerr); }
@@ -717,15 +736,24 @@
       }
       function onmsg(e) {
         var d = e.data;
-        if (d.type === 'load') { var pc = d.total ? Math.round(d.loaded / d.total * 100) : 0; status.textContent = 'Loading on-device model… ' + pc + '%'; }
+        if (d.type === 'load') { var pc = d.total ? Math.round(d.loaded / d.total * 100) : 0; status.textContent = 'Loading on-device model' + (plan.device === 'webgpu' ? ' (GPU)' : '') + '… ' + pc + '%'; }
         else if (d.type === 'tok') { if (!started) { started = true; status.textContent = ''; } onTok(d.text); }
         else if (d.type === 'done') { if (finished) return; finished = true; cleanup(); var stp = false; save(false).then(function () { finish(); }); }
-        else if (d.type === 'error') { if (finished) return; finished = true; cleanup(); fail('On-device model error: ' + d.error); }
+        else if (d.type === 'error') {
+          if (finished) return; finished = true; cleanup();
+          if ((d.gpu || d.restart) && !started && !retried && plan.device === 'webgpu') { // GPU not usable here: fall back to the CPU build once
+            var cpu = tier.dtypes && tier.dtypes.q4 && tier.dtypes.q4.installed && !tier.gpuOnly;
+            S.gpu = { ok: false, f16: false }; killWorker();
+            if (cpu) { status.textContent = 'GPU not available – switching to CPU…'; return runLocal(m, o, body, status, onTok, finish, fail, getAcc, true); }
+            return fail('The GPU could not run this model (' + d.error + '). Install the CPU build or pick another model.');
+          }
+          fail('On-device model error: ' + d.error);
+        }
       }
       function onerr(e) { if (finished) return; finished = true; cleanup(); fail('The on-device model could not start (' + (e.message || 'worker error') + ').'); }
       w.addEventListener('message', onmsg); w.addEventListener('error', onerr);
       ctrl = { abort: function () { w.postMessage({ type: 'stop' }); } };
-      w.postMessage({ type: 'gen', repo: tier.repo, dtype: tier.dtype, messages: hist, max: tier.max || 700, temp: tier.temp || 0, rep: tier.rep || 0 });
+      w.postMessage({ type: 'gen', repo: tier.repo, dtype: plan.dtype, device: plan.device, messages: hist, max: tier.max || 700, temp: tier.temp || 0, rep: tier.rep || 0 });
     }
 
     v.cleanup = function () { document.removeEventListener('click', closePick); if (streaming) stop(); };
