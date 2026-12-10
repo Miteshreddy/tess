@@ -16,7 +16,7 @@ const ok = (c, name, extra) => { if (c) { pass++; console.log('  ✓ ' + name); 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const llm = await mock.start(9911);
-fs.mkdirSync(path.join(data, 'gguf'), { recursive: true }); fs.writeFileSync(path.join(data, 'gguf', 'microsoft_Phi-4-reasoning-plus-Q3_K_M.gguf'), 'fake'); // stand-in model file for the llama.cpp manager
+fs.mkdirSync(path.join(data, 'gguf'), { recursive: true }); fs.writeFileSync(path.join(data, 'gguf', 'microsoft_Phi-4-mini-instruct-Q4_0.gguf'), 'fake'); // stand-in model file for the llama.cpp manager
 const fakeLlama = path.resolve(path.dirname(new URL(import.meta.url).pathname), 'fake-llama-server.js');
 const srv = spawn('node', ['server.js'], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), env: { ...process.env, PORT: String(PORT), DATA_DIR: data, OLLAMA_HOST: 'http://127.0.0.1:1', LOCAL_OAI_HOST: 'http://127.0.0.1:9955', LLAMA_SERVER: fakeLlama }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
@@ -126,10 +126,10 @@ try {
   await a.page.locator('.tt-nav button', { hasText: 'AI assistant' }).click();
   await a.page.locator('.mdl').click();
   ok(await a.page.locator('.mpop .mopt', { hasText: /Titan (Nano|Phone Coder|Mini)/ }).count() === 0, 'old local models removed');
-  await a.page.waitForSelector('.mpop .mopt:has-text("Titan Reasoner")', { timeout: 15000 }).then(() => ok(true, 'Titan Reasoner runs on the device and is listed'), () => ok(false, 'Titan Reasoner listed'));
-  await a.page.locator('.mpop .mopt', { hasText: 'Titan Reasoner' }).first().click();
+  await a.page.waitForSelector('.mpop .mopt:has-text("Titan Fast")', { timeout: 15000 }).then(() => ok(true, 'Titan Fast runs on the device and is listed'), () => ok(false, 'Titan Fast listed'));
+  await a.page.locator('.mpop .mopt', { hasText: 'Titan Fast' }).first().click();
   await a.page.fill('.comp textarea', 'reverse a list'); await a.page.keyboard.press('Enter');
-  await a.page.waitForSelector('.ai-row.a:has-text("Phone engine (titan-reasoner")', { timeout: 10000 }).then(() => ok(true, 'answer streams from the on-device reasoner'), () => ok(false, 'answer streams from the on-device reasoner'));
+  await a.page.waitForSelector('.ai-row.a:has-text("Phone engine (titan-fast")', { timeout: 10000 }).then(() => ok(true, 'answer streams from the on-device model'), () => ok(false, 'answer streams from the on-device model'));
   ok(await a.page.locator('.ai-row.a:has-text("secret plan")').count() === 0, 'model thinking is hidden, only the answer is shown');
   await a.page.locator('.tt-nav button', { hasText: 'Admin' }).click();
   await a.page.locator('.tabs button', { hasText: 'AI providers' }).click();

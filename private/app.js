@@ -674,7 +674,7 @@
         if (ll.termux || ll.found) {
           var admin2 = true; // every member may install models
           if (!ll.found) {
-            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: ((ll.tiers || [])[0] || {}).label || 'Titan Fast' }), h('small', { text: 'Runs on this phone\'s own processor, no internet needed after install. One tap installs the engine and the ' + ((((ll.tiers || [])[0] || {}).sizeMB || 2223) / 1000).toFixed(1) + ' GB model, starts it and selects it.' })),
+            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: ((ll.tiers || [])[0] || {}).label || 'Titan Smart' }), h('small', { text: 'Runs on this phone\'s own processor, no internet needed after install. One tap installs the engine and the ' + ((((ll.tiers || [])[0] || {}).sizeMB || 6589) / 1000).toFixed(1) + ' GB model, starts it and selects it.' })),
               admin2 ? h('button', { class: 'btn sm', disabled: llBusy, text: llBusy ? (ll.binJob && ll.binJob.state === 'running' ? 'Installing…' : 'Working…') : 'Install', onclick: enableLlama }) : h('span', { class: 'note', text: 'Ask the admin' })));
           } else {
             (ll.tiers || []).forEach(function (t) {
@@ -694,8 +694,8 @@
         });
         if (!rows.length) return;
         // highlight the one model to download first: the phone/PC engine model if available, else the host model, else the browser coder
-        var rec = rows.filter(function (r) { return /Titan Fast/.test(r.textContent) && r.querySelector('button'); })[0]
-          || rows.filter(function (r) { return /Titan Fast/.test(r.textContent); })[0];
+        var rec = rows.filter(function (r) { return /Titan Smart/.test(r.textContent) && r.querySelector('button'); })[0]
+          || rows.filter(function (r) { return /Titan Smart/.test(r.textContent); })[0];
         if (rec) { rec.classList.add('rec'); var tb = rec.querySelector('.dlt b'); if (tb) tb.appendChild(h('span', { class: 'recb', text: 'DOWNLOAD THIS' })); rec.querySelector('.dlt').appendChild(h('small', { class: 'recn', text: 'Best for this device. Downloads once, stays on the device and is used automatically every time.' })); rows.splice(rows.indexOf(rec), 1); rows.unshift(rec); }
         box.appendChild(h('div', { class: 'dlh', text: 'Install AI models (work with no internet afterwards)' }));
         rows.forEach(function (r) { box.appendChild(r); });

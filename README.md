@@ -26,7 +26,7 @@ Port `8000` by default (`PORT=…` to change). Needs Node.js 18+ (22 recommended
   Env seeding for headless installs: `GROQ_API_KEYS`, `OPENROUTER_API_KEYS`, `OPENAI_API_KEYS`, `GEMINI_API_KEYS`, `ANTHROPIC_API_KEYS`.
 * **AI models** (only two kinds, both picked automatically):
   * **API key (fastest, best for hard LeetCode):** Settings → AI providers → paste any key (Groq, OpenAI, Gemini, Anthropic, OpenRouter, xAI, Cerebras, NVIDIA, Mistral, Together). The provider is detected from the key. With Groq the chatbot uses *GPT OSS 120B*; on rate limits it waits and retries, then falls back to *GPT OSS 20B*.
-  * **On the device, offline:** *Titan Reasoner* (Microsoft Phi-4 reasoning plus 14B, Q3_K_M, 7.4 GB) via llama.cpp. One **Install** tap installs llama.cpp (Termux), downloads the model, starts it and selects it; it restarts with the site. It thinks step by step (the thinking is hidden; the page shows *Thinking…*), so hard problems take minutes. Needs ~9 GB free RAM. `LOCAL_MODELS=0` turns it off.
+  * **On the device, offline:** *Titan Fast* (Microsoft Phi-4 mini 3.8B, Q4_0, 2.2 GB) via llama.cpp. One **Install** tap installs llama.cpp (Termux), downloads the model, starts it and selects it; it restarts with the site. English only, with a LeetCode-tuned prompt; answers start in about a second. The old 7.4 GB Reasoner file is deleted automatically. `LOCAL_MODELS=0` turns it off.
   * Every answer is in English and follows a LeetCode format: idea, one complete solution in a code block (Python unless you name a language), complexity.
 * Uploaded files: the Chrome extension package (`.crx` + unpacked zip, from `seed/`) is pre-loaded in **Files**.
 

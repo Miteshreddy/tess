@@ -52,7 +52,7 @@ Two ways, both use the phone's own hardware and both work with no internet after
 
 | Model | Size | Good for |
 |---|---|---|
-| **Titan Reasoner** (Phi-4 reasoning plus 14B) | 7.4 GB | Smartest model that fits a 12 GB phone. Thinks step by step, so hard problems take a few minutes. Close other apps first. |
+| **Titan Fast** (Phi-4 mini 3.8B) | 2.2 GB | Fast on a phone, English only, LeetCode-style answers. Use an API key for the very hardest problems. |
 
 Tap **Install** (anyone) – it downloads once and resumes if your connection drops, then starts by itself
 (label *HOST · FAST*). One tap installs the engine if needed, downloads the model, starts it and selects it.
