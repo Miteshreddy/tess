@@ -940,7 +940,7 @@
         h('p', { class: 'sub' }, h('b', { text: 'Best for hard LeetCode: ' }), 'a free Groq key from console.groq.com/keys, then pick GPT OSS 120B in the chatbot.'),
         h('div', { class: 'frm' }, h('label', { style: 'flex:3' }, 'API key', key), addB), err,
         h('p', { class: 'note', style: 'margin:10px 0 0', text: 'Keys are stored on the server only and are never sent to browsers.' })));
-      content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Connected providers' }), list));
+      content.appendChild(h('div', { class: 'tcard' }, h('h3', { text: 'Your API keys' }), list));
       async function load() {
         var r = await api('/admin/providers'); presets = r.presets;
         if (false) { Object.keys(presets).forEach(function (k) { sel.appendChild(h('option', { value: k, text: presets[k].name })); }); sel.value = 'groq'; url.value = presets.groq.baseUrl; }
@@ -948,7 +948,7 @@
         if (!r.providers.length) list.appendChild(h('div', { class: 'note', text: 'Nothing connected yet.' }));
         r.providers.forEach(function (p) {
           list.appendChild(h('div', { class: 'frow' }, h('div', { class: 'fn' }, h('b', { text: p.name + (p.auto ? ' (auto-detected)' : '') }),
-            h('small', { text: p.baseUrl + ' · ' + (p.hasKey ? 'key ' + p.keyMask : 'no key') + ' · ' + p.models + ' models · refreshed ' + ago(p.lastRefresh) }), p.lastError ? h('div', { class: 'note er', text: p.lastError }) : null),
+            h('small', { text: (p.hasKey ? 'key ' + p.keyMask : 'no key') + ' · ' + p.models + ' models · refreshed ' + ago(p.lastRefresh) }), p.lastError ? h('div', { class: 'note er', text: p.lastError }) : null),
             h('button', { class: 'sw' + (p.enabled ? ' on' : ''), title: p.enabled ? 'Enabled' : 'Disabled', 'aria-label': 'Toggle provider', onclick: async function () { await api('/admin/providers/' + p.id, { method: 'PATCH', body: { enabled: !p.enabled } }).catch(function (e) { toast(e.message, true); }); loadModels(true); load(); } }),
             h('button', { class: 'btn gh sm', text: 'Refresh', onclick: async function (e) { e.currentTarget.textContent = '…'; await api('/admin/providers/' + p.id + '/refresh', { method: 'POST', body: {} }).catch(function (x) { toast(x.message, true); }); loadModels(true); load(); } }),
             h('button', { class: 'btn dg sm', text: 'Remove', onclick: async function () { if (await confirmBox('Remove ' + p.name + '?', 'Its models disappear from the chatbot.', 'Remove', true)) { await api('/admin/providers/' + p.id, { method: 'DELETE' }); loadModels(true); load(); } } })));
