@@ -5,11 +5,13 @@ cd /d "%~dp0"
 
 echo.
 echo  ===============================================
-echo    Tessellator portal  -  starting on port 8000
+echo    Todays Titans  -  starting
 echo  ===============================================
 echo.
 
 if not defined PORT set PORT=8000
+if not defined PORTS set PORTS=%PORT%
+set "PORTLIST=%PORTS:,= %"
 
 REM ---- 1. Node.js: use the installed one, our portable copy, or fetch a portable copy (no admin needed)
 where node >nul 2>nul
@@ -57,21 +59,30 @@ if not exist "node_modules\express" (
   )
 )
 
-REM ---- 3. free the port if an older copy is still running
-for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:":%PORT% .*LISTENING"') do (
-  echo  Port %PORT% is busy - closing the old server ^(PID %%p^) ...
-  taskkill /f /pid %%p >nul 2>nul
+REM ---- 3. free the ports if an older copy is still running
+for %%q in (%PORTLIST%) do (
+  for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:":%%q .*LISTENING"') do (
+    echo  Port %%q is busy - closing the program using it ^(PID %%p^) ...
+    taskkill /f /pid %%p >nul 2>nul
+  )
 )
 
-REM ---- 4. let other phones / laptops on any Wi-Fi or LAN reach the site (one-time Windows Firewall rule)
-netsh advfirewall firewall show rule name=Todays-Titans-%PORT% >nul 2>nul
+REM ---- 4. let other phones / laptops on the network reach every port (one-time Windows Firewall rule, Windows asks once - click Yes)
+netsh advfirewall firewall show rule name="Todays-Titans-%PORTS%" >nul 2>nul
 if errorlevel 1 (
-  echo  Allowing other devices on your network to open the site ^(Windows asks once - click Yes^) ...
-  powershell -NoProfile -Command "try { Start-Process netsh -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList 'advfirewall','firewall','add','rule','name=Todays-Titans-%PORT%','dir=in','action=allow','protocol=TCP','localport=%PORT%','profile=any' } catch {}" >nul 2>nul
+  echo  Allowing other devices on your network to open the site ...
+  powershell -NoProfile -Command "try { Start-Process netsh -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList 'advfirewall','firewall','add','rule','name=Todays-Titans-%PORTS%','dir=in','action=allow','protocol=TCP','localport=%PORTS%','profile=any' } catch {}" >nul 2>nul
 )
 
-echo  Opening http://localhost:%PORT%/ in your browser ...
-start "" "http://localhost:%PORT%/"
+REM ---- 5. local AI engine (llama.cpp, CUDA build for NVIDIA cards) - one time, about 200-500 MB
+if not exist "data\engine\llama-server.exe" (
+  echo  Getting the local AI engine ^(llama.cpp^) ...
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0windows\get-llama.ps1"
+)
+
+for /f "tokens=1 delims= " %%f in ("%PORTLIST%") do set "FIRST=%%f"
+echo  Opening http://localhost:%FIRST%/ in your browser ...
+start "" "http://localhost:%FIRST%/"
 echo.
 echo  Keep this window open while you use the site. Close it ^(or press Ctrl+C^) to stop.
 echo  Phones and other computers on the same network can use the address(es) listed below.

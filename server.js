@@ -137,36 +137,45 @@ app.use((err, req, res, next) => { // eslint-disable-line
 });
 
 // ── start ───────────────────────────────────────────────────────────────────
-const server = app.listen(cfg.PORT, '0.0.0.0', () => {
+// PORT=8000 (one port) or PORTS=80,81,82 (several at once). Every port listens on every IPv4 address of this device.
+const http = require('http');
+const PORTS = [...new Set(String(process.env.PORTS || cfg.PORT).split(/[,\s]+/).map(Number).filter(n => n > 0 && n < 65536))];
+const up = [];
+let started = false, pending = PORTS.length;
+function onStarted() {
   const lanMod = require('./lib/lan');
   const banner = list => {
-    const rows = ['TODAY\'S TITANS IS RUNNING', '', `On this device :  http://localhost:${cfg.PORT}`];
+    const rows = ['TODAY\'S TITANS IS RUNNING', '', `On this device :  ` + up.map(p => `http://localhost:${p}`).join('  ')];
     if (list.length) {
       rows.push('', 'On ANY other phone / laptop on the same Wi-Fi, open:');
-      list.forEach(n => rows.push(`   http://${n.address}:${cfg.PORT}` + (list.length > 1 ? `   (${n.name})` : '')));
-      rows.push('', `IP address: ${list[0].address}     Port: ${cfg.PORT}`);
+      list.forEach(a => up.forEach(p => rows.push(`   http://${a}:${p}`)));
+      rows.push('', `IP address: ${list.join(', ')}     Port: ${up.join(', ')}`);
     } else rows.push('', 'No Wi-Fi address found - connect to Wi-Fi, then restart.');
     const w = Math.max(...rows.map(r => r.length)) + 4;
     console.log('\n  +' + '-'.repeat(w) + '+');
     rows.forEach(r => console.log('  |  ' + r.padEnd(w - 2) + '|'));
     console.log('  +' + '-'.repeat(w) + '+\n');
   };
-  const D0 = require('./lib/db').data; if (D0.settings.lanIp !== undefined) { delete D0.settings.lanIp; require('./lib/db').save(); } // the address always follows the phone's own Wi-Fi settings
-  const list = () => { const n = lanMod.siteAddress(cfg.PORT, D0.settings.lanIp); return n.ip ? [{ name: n.manual ? 'set in Settings' : 'Wi-Fi', address: n.ip }].concat(n.detected.filter(a => a !== n.ip).map(a => ({ name: 'also', address: a }))) : []; };
+  const D0 = require('./lib/db').data; if (D0.settings.lanIp !== undefined) { delete D0.settings.lanIp; require('./lib/db').save(); } // the address always follows the device's own network settings
+  const list = () => lanMod.siteAddress(up[0]).detected;
   const lan = list();
   if (lan.length) banner(lan);
-  else lanMod.probe(cfg.PORT, p => banner(p ? [p] : []));
-  // the phone's IPv4 changed (Wi-Fi settings, new network, router gave a new one): print the new box and update every open page
-  let last = lan.length ? lan[0].address : '';
-  const check = () => { const l = list(); const a = l.length ? l[0].address : ''; if (a && a !== last) { last = a; banner(l); require('./lib/hub').broadcast('net', lanMod.siteAddress(cfg.PORT, D0.settings.lanIp)); } };
-  lanMod.onChange = check;
+  else lanMod.probe(up[0], p => banner(p ? [p.address] : []));
+  // an IPv4 address was added, removed or changed (network settings, new Wi-Fi): print the new box and update every open page
+  let last = lan.join(',');
+  const check = () => { const l = list(); if (l.length && l.join(',') !== last) { last = l.join(','); banner(l); require('./lib/hub').broadcast('net', { changed: true }); } };
   setInterval(check, 20000).unref();
   if (cfg.LOCAL_MODELS) providers.autodetectLocal().then(() => providers.refreshAll(true)).catch(() => {}); else providers.refreshAll(true).catch(() => {});
   if (cfg.LOCAL_MODELS) require('./lib/llama').autostart(titans.llamaReady).catch(() => {}); // starts llama.cpp with the best downloaded GGUF model, if any
-});
-server.on('error', err => {
-  console.error(err.code === 'EADDRINUSE' ? `Port ${cfg.PORT} is already in use. Stop the other process or set PORT=...` : 'Server failed: ' + err.message);
-  process.exit(1);
-});
-server.keepAliveTimeout = 65000;
+}
+for (const port of PORTS) {
+  const srv = http.createServer(app);
+  srv.keepAliveTimeout = 65000;
+  srv.on('error', err => {
+    console.error(err.code === 'EADDRINUSE' ? `Port ${port} is already in use - skipped. Stop the other program using it.` : err.code === 'EACCES' ? `Port ${port} needs administrator rights - skipped (run as administrator, or use ports above 1024).` : `Port ${port} failed: ` + err.message);
+    if (--pending === 0 && !up.length) process.exit(1);
+    if (pending === 0 && up.length && !started) { started = true; onStarted(); }
+  });
+  srv.listen(port, '0.0.0.0', () => { up.push(port); up.sort((x, y) => x - y); if (--pending === 0 && !started) { started = true; onStarted(); } });
+}
 module.exports = app;

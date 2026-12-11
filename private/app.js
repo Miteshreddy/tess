@@ -215,7 +215,7 @@
     on('files', function () { S.view.on && S.view.on.files && S.view.on.files(); });
     on('cleared', function () { S.view.on && S.view.on.cleared && S.view.on.cleared(); });
     on('models', function () { loadModels(); });
-    on('net', function (d) { S.net = d; paintNet(); });
+    on('net', function () { api('/boot').then(function (b) { S.net = b.net; paintNet(); }).catch(function () {}); });
     on('users', function () { loadUsers(); if (S.view.on && S.view.on.users) S.view.on.users(); });
     on('kick', function () { onLocked(); });
     es.onerror = function () {
@@ -287,7 +287,7 @@
   // "Open on other devices" address, kept up to date when it changes in Settings or the Wi-Fi changes
   function paintNet() {
     var n = S.net || {}, el = document.getElementById('tt-net');
-    if (el) { el.textContent = n.url ? 'Other devices: ' + n.url : ''; el.title = 'Open this address on any phone or laptop on the same Wi-Fi'; }
+    if (el) { el.textContent = n.url ? 'Other devices: ' + (n.detected && n.detected.length > 1 ? n.detected.map(function (a) { return 'http://' + a + ':' + n.port; }).join('  ') : n.url) : ''; el.title = 'Open this address on any phone or laptop on the same Wi-Fi'; }
   }
   function renderPeople() {
     if (!peopleEl) return;
@@ -678,10 +678,10 @@
         box.innerHTML = '';
         var eng = S.engine || {}, rows = [];
         var ll = S.llama || {};
-        if (ll.termux || ll.found) {
+        if (ll.termux || ll.win || ll.found) {
           var admin2 = true; // every member may install models
           if (!ll.found) {
-            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: ((ll.tiers || [])[0] || {}).label || 'Titan Smart' }), h('small', { text: 'Runs on this phone\'s own processor, no internet needed after install. One tap installs the engine and the ' + ((((ll.tiers || [])[0] || {}).sizeMB || 6589) / 1000).toFixed(1) + ' GB model, starts it and selects it.' })),
+            rows.push(h('div', { class: 'dlrow' }, h('div', { class: 'dlt' }, h('b', { text: ((ll.tiers || [])[0] || {}).label || 'Titan Smart' }), h('small', { text: (ll.win ? 'Runs on this laptop (uses the NVIDIA graphics card if there is one), no internet needed after install.' : 'Runs on this phone\'s own processor, no internet needed after install.') + ' One tap installs the engine and the ' + ((((ll.tiers || [])[0] || {}).sizeMB || 6589) / 1000).toFixed(1) + ' GB model, starts it and selects it.' })),
               admin2 ? h('button', { class: 'btn sm', disabled: llBusy, text: llBusy ? (ll.binJob && ll.binJob.state === 'running' ? 'Installing…' : 'Working…') : 'Install', onclick: enableLlama }) : h('span', { class: 'note', text: 'Ask the admin' })));
           } else {
             (ll.tiers || []).forEach(function (t) {
