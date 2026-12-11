@@ -172,7 +172,7 @@ for (const port of PORTS) {
   const srv = http.createServer(app);
   srv.keepAliveTimeout = 65000;
   srv.on('error', err => {
-    console.error(err.code === 'EADDRINUSE' ? `Port ${port} is already in use - skipped. Stop the other program using it.` : err.code === 'EACCES' ? `Port ${port} needs administrator rights - skipped (run as administrator, or use ports above 1024).` : `Port ${port} failed: ` + err.message);
+    console.error(err.code === 'EADDRINUSE' ? `Port ${port} is already in use - skipped. Stop the other program using it.` : err.code === 'EACCES' ? `Port ${port} needs administrator rights - skipped (Windows: run as administrator; Android phones without root cannot use ports below 1024, use one like 8081).` : `Port ${port} failed: ` + err.message);
     if (--pending === 0 && !up.length) process.exit(1);
     if (pending === 0 && up.length && !started) { started = true; onStarted(); }
   });
